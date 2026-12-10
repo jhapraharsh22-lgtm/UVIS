@@ -1,0 +1,178 @@
+-- ============================================================
+-- SCHOOL APP DATABASE SCHEMA
+-- ============================================================
+
+-- Enable UUID extension
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- ============================================================
+-- CLASSES TABLE
+-- ============================================================
+CREATE TABLE IF NOT EXISTS classes (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name VARCHAR(100) NOT NULL,
+  section VARCHAR(10),
+  grade VARCHAR(20),
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================================
+-- USERS TABLE (All roles: student, teacher, coordinator, supervisor, admin)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name VARCHAR(255) NOT NULL,
+  phone VARCHAR(15) UNIQUE NOT NULL,
+  role VARCHAR(20) NOT NULL CHECK (role IN ('student', 'teacher', 'coordinator', 'supervisor', 'admin')),
+  class_id UUID REFERENCES classes(id) ON DELETE SET NULL,
+  subject VARCHAR(100),          -- for teachers
+  avatar_url TEXT,
+  is_active BOOLEAN DEFAULT true,
+  otp_verified BOOLEAN DEFAULT false,
+  telegram_chat_id VARCHAR(64),
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================================
+-- OTP TABLE
+-- ============================================================
+CREATE TABLE IF NOT EXISTS otp_logs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  phone VARCHAR(15) NOT NULL,
+  otp VARCHAR(6) NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  verified BOOLEAN DEFAULT false,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================================
+-- HOMEWORK TABLE
+-- ============================================================
+CREATE TABLE IF NOT EXISTS homework (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title VARCHAR(255) NOT NULL,
+  description TEXT,
+  subject VARCHAR(100) NOT NULL,
+  due_date DATE NOT NULL,
+  class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================================
+-- HOMEWORK SUBMISSIONS (student marks as done)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS homework_submissions (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  homework_id UUID REFERENCES homework(id) ON DELETE CASCADE,
+  student_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
+  submitted_at TIMESTAMP,
+  UNIQUE(homework_id, student_id)
+);
+
+-- ============================================================
+-- ATTENDANCE TABLE
+-- ============================================================
+CREATE TABLE IF NOT EXISTS attendance (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  student_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
+  date DATE NOT NULL,
+  status VARCHAR(10) DEFAULT 'absent' CHECK (status IN ('present', 'absent', 'late')),
+  marked_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  UNIQUE(student_id, date)
+);
+
+-- ============================================================
+-- GRADES TABLE
+-- ============================================================
+CREATE TABLE IF NOT EXISTS grades (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  student_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
+  subject VARCHAR(100) NOT NULL,
+  exam_type VARCHAR(50) DEFAULT 'unit_test',
+  marks_obtained NUMERIC(5,2),
+  total_marks NUMERIC(5,2),
+  grade_letter VARCHAR(5),
+  exam_date DATE,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================================
+-- TIMETABLE TABLE
+-- ============================================================
+CREATE TABLE IF NOT EXISTS timetable (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
+  day_of_week VARCHAR(10) NOT NULL CHECK (day_of_week IN ('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday')),
+  period_number INT NOT NULL,
+  subject VARCHAR(100) NOT NULL,
+  teacher_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  start_time TIME NOT NULL,
+  end_time TIME NOT NULL
+);
+
+-- ============================================================
+-- SCHOOL WEBSITES (admin-approved links for students)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS school_websites (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name VARCHAR(255) NOT NULL,
+  url TEXT NOT NULL,
+  description TEXT,
+  icon_url TEXT,
+  category VARCHAR(100) DEFAULT 'General',
+  added_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================================
+-- SOCIAL MEDIA LINKS (school's social accounts)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS social_links (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  platform VARCHAR(100) NOT NULL,
+  url TEXT NOT NULL,
+  handle VARCHAR(255),
+  icon VARCHAR(100),
+  display_order INT DEFAULT 0,
+  added_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================================
+-- NOTIFICATIONS TABLE
+-- ============================================================
+CREATE TABLE IF NOT EXISTS notifications (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  title VARCHAR(255) NOT NULL,
+  message TEXT NOT NULL,
+  type VARCHAR(50) DEFAULT 'info',
+  is_read BOOLEAN DEFAULT false,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================================
+-- INDEXES
+-- ============================================================
+CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
+CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
+CREATE INDEX IF NOT EXISTS idx_homework_class ON homework(class_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_student ON attendance(student_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(date);
+CREATE INDEX IF NOT EXISTS idx_grades_student ON grades(student_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
+
+-- ============================================================
+-- DEFAULT ADMIN USER
+-- ============================================================
+INSERT INTO users (name, phone, role, otp_verified)
+VALUES ('Admin', '8000850056', 'admin', true)
+ON CONFLICT (phone) DO NOTHING;
