@@ -85,6 +85,7 @@ if (useSqlite) {
       await pool.query(schemaSql);
       await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_verified BOOLEAN DEFAULT false');
       await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_chat_id VARCHAR(64)');
+      await pool.query('ALTER TABLE homework ADD COLUMN IF NOT EXISTS attachment_id UUID');
 
       for (let g = 1; g <= 12; g++) {
         const gradeStr = String(g);

@@ -44,6 +44,7 @@ function initSqliteSchema(db) {
       subject TEXT NOT NULL,
       due_date TEXT NOT NULL,
       class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
+      attachment_id TEXT,
       created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     );
@@ -125,6 +126,22 @@ function initSqliteSchema(db) {
       is_read INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     );
+
+    CREATE TABLE IF NOT EXISTS school_media (
+      id TEXT PRIMARY KEY DEFAULT ${UUID_EXPR},
+      title TEXT NOT NULL,
+      description TEXT,
+      section TEXT NOT NULL CHECK (section IN ('gallery', 'downloads', 'homework')),
+      category TEXT DEFAULT 'General',
+      event_date TEXT,
+      file_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      file_size INTEGER NOT NULL,
+      file_data TEXT NOT NULL,
+      class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
+      uploaded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
   `);
 
   // Migrate existing users table if otp_verified or telegram_chat_id column is missing
@@ -135,6 +152,11 @@ function initSqliteSchema(db) {
   }
   if (!userCols.some((c) => c.name === 'telegram_chat_id')) {
     db.exec('ALTER TABLE users ADD COLUMN telegram_chat_id TEXT;');
+  }
+
+  const hwCols = db.prepare('PRAGMA table_info(homework)').all();
+  if (!hwCols.some((c) => c.name === 'attachment_id')) {
+    db.exec('ALTER TABLE homework ADD COLUMN attachment_id TEXT;');
   }
 
   // Ensure Classes 1 to 12 exist

@@ -77,13 +77,15 @@ const getHomework = async (req, res) => {
 
     const { rows } = await pool.query(
       `SELECT h.*, c.name AS class_name, c.section,
+              m.file_name AS attachment_name, m.mime_type AS attachment_mime, m.file_size AS attachment_size,
               COUNT(hs.id) FILTER (WHERE hs.status = 'done')::int AS done_count,
               COUNT(hs.id)::int AS total_students
        FROM homework h
        LEFT JOIN classes c ON h.class_id = c.id
+       LEFT JOIN school_media m ON h.attachment_id = m.id
        LEFT JOIN homework_submissions hs ON h.id = hs.homework_id
        ${where}
-       GROUP BY h.id, c.name, c.section
+       GROUP BY h.id, c.name, c.section, m.file_name, m.mime_type, m.file_size
        ORDER BY h.due_date DESC, h.created_at DESC`,
       params
     );
@@ -95,11 +97,11 @@ const getHomework = async (req, res) => {
 
 const createHomework = async (req, res) => {
   try {
-    const { title, description, subject, due_date, class_id } = req.body;
+    const { title, description, subject, due_date, class_id, attachment_id = null } = req.body;
     const { rows } = await pool.query(
-      `INSERT INTO homework (title, description, subject, due_date, class_id, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [title, description, subject, due_date, class_id, req.user.id]
+      `INSERT INTO homework (title, description, subject, due_date, class_id, attachment_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [title, description, subject, due_date, class_id, attachment_id || null, req.user.id]
     );
 
     // Auto-create pending submissions for all students in class
@@ -117,7 +119,11 @@ const createHomework = async (req, res) => {
 
 const deleteHomework = async (req, res) => {
   try {
+    const { rows } = await pool.query('SELECT attachment_id FROM homework WHERE id = $1', [req.params.id]);
     await pool.query('DELETE FROM homework WHERE id = $1', [req.params.id]);
+    if (rows[0]?.attachment_id) {
+      await pool.query('DELETE FROM school_media WHERE id = $1', [rows[0].attachment_id]);
+    }
     return res.json({ success: true, message: 'Homework deleted' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

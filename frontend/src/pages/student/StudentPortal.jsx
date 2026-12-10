@@ -15,6 +15,7 @@ import { Sidebar } from '../../components/studentPortal/Sidebar';
 import { DashboardHome } from '../../components/studentPortal/DashboardHome';
 import { ModuleViews } from '../../components/studentPortal/ModuleViews';
 import { Footer } from '../../components/studentPortal/Footer';
+import { formatFileSize, getMediaUrl } from '../../utils/media';
 
 export default function StudentPortal() {
   const { user, logout } = useAuth();
@@ -90,8 +91,10 @@ export default function StudentPortal() {
       api.get('/student/timetable'),
       api.get('/student/notifications'),
       api.get('/social-links'),
+      api.get('/media?section=gallery').catch(() => ({ data: { media: [] } })),
+      api.get('/media?section=downloads').catch(() => ({ data: { media: [] } })),
     ])
-      .then(([hwRes, webRes, attRes, grdRes, ttRes, notifRes, socRes]) => {
+      .then(([hwRes, webRes, attRes, grdRes, ttRes, notifRes, socRes, galRes, dlRes]) => {
         const hwList = (hwRes.data.homework || []).map((h) => ({
           id: h.id,
           subject: h.subject,
@@ -99,6 +102,10 @@ export default function StudentPortal() {
           description: h.description,
           dueDate: new Date(h.due_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
           completed: h.my_status === 'done',
+          attachmentId: h.attachment_id,
+          attachmentName: h.attachment_name,
+          attachmentMime: h.attachment_mime,
+          attachmentSize: h.attachment_size,
         }));
 
         const attRows = attRes.data.attendance || [];
@@ -134,6 +141,41 @@ export default function StudentPortal() {
               }))
             : DEFAULT_STUDENT_EXTRAS.notices;
 
+        const galleryRows = galRes.data.media || [];
+        const mappedGallery =
+          galleryRows.length > 0
+            ? galleryRows.map((g) => ({
+                id: g.id,
+                title: g.title,
+                date: g.event_date || new Date(g.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
+                description: g.description,
+                fileName: g.file_name,
+                size: formatFileSize(g.file_size),
+                url: getMediaUrl(g.id),
+                downloadUrl: getMediaUrl(g.id, { download: true }),
+                isReal: true,
+              }))
+            : DEFAULT_STUDENT_EXTRAS.gallery;
+
+        const downloadRows = dlRes.data.media || [];
+        const mappedDownloads =
+          downloadRows.length > 0
+            ? downloadRows.map((d) => ({
+                id: d.id,
+                title: d.title,
+                description: d.description,
+                fileName: d.file_name,
+                size: formatFileSize(d.file_size),
+                type: d.mime_type === 'application/pdf' ? 'PDF' : 'PHOTO',
+                mimeType: d.mime_type,
+                updated: new Date(d.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+                category: d.category || 'Circular',
+                url: getMediaUrl(d.id),
+                downloadUrl: getMediaUrl(d.id, { download: true }),
+                isReal: true,
+              }))
+            : DEFAULT_STUDENT_EXTRAS.downloads;
+
         setSocialLinks(socRes.data.social_links || []);
 
         setData((prev) => ({
@@ -142,6 +184,8 @@ export default function StudentPortal() {
           websites: webRes.data.websites || [],
           timetable: ttRes.data.timetable || [],
           notices: mappedNotices,
+          gallery: mappedGallery,
+          downloads: mappedDownloads,
           attendance: {
             percentage: pct,
             status: total === 0 ? 'No records yet' : pct >= 75 ? 'Good Standing' : 'Needs Attention',

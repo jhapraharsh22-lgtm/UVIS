@@ -12,7 +12,11 @@ import {
   Plus,
   Globe,
   ExternalLink,
+  Paperclip,
+  FileText,
+  Image as ImageIcon,
 } from 'lucide-react';
+import { formatFileSize, getMediaUrl } from '../../utils/media';
 import { AttendanceRing } from './AttendanceRing';
 import { ModuleIcon } from './ModuleIcon';
 import { AchievementMedalGraphic, StudentAvatar } from './SchoolIllustration';
@@ -166,6 +170,44 @@ export function ModuleViews({
                         <div style={{ fontSize: 12.5, color: '#646D7C', marginTop: 2 }}>
                           {hw.subject}{hw.description ? ` • ${hw.description}` : ''}
                         </div>
+                        {hw.attachmentId && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 8 }}
+                          >
+                            {hw.attachmentMime?.startsWith('image/') && (
+                              <a href={getMediaUrl(hw.attachmentId)} target="_blank" rel="noopener noreferrer">
+                                <img
+                                  src={getMediaUrl(hw.attachmentId)}
+                                  alt={hw.attachmentName || 'Homework photo'}
+                                  style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 8, border: '1px solid #E2E8F0' }}
+                                />
+                              </a>
+                            )}
+                            <a
+                              href={getMediaUrl(hw.attachmentId)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="sp-btn-outline"
+                              style={{ padding: '4px 10px', fontSize: 12, textDecoration: 'none' }}
+                            >
+                              <Paperclip size={13} />
+                              <span>{hw.attachmentMime === 'application/pdf' ? 'View PDF' : 'View Photo'}</span>
+                              <ExternalLink size={12} />
+                            </a>
+                            <a
+                              href={getMediaUrl(hw.attachmentId, { download: true })}
+                              download={hw.attachmentName || 'homework'}
+                              className="sp-btn-primary"
+                              style={{ padding: '4px 10px', fontSize: 12, textDecoration: 'none' }}
+                            >
+                              <Download size={13} />
+                              <span>
+                                Download{hw.attachmentSize ? ` (${formatFileSize(hw.attachmentSize)})` : ''}
+                              </span>
+                            </a>
+                          </div>
+                        )}
                       </div>
                     </div>
                     <span
@@ -531,25 +573,62 @@ export function ModuleViews({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 16 }}>
           {data.gallery.map((album) => (
             <div key={album.id} className="sp-card" style={{ cursor: 'pointer', textAlign: 'center' }} onClick={() => setSelectedGallery(album)}>
-              <div style={{ height: 110, borderRadius: 12, background: `${album.accent}18`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 42, marginBottom: 12 }}>
-                {album.emoji}
-              </div>
+              {album.isReal ? (
+                <img
+                  src={album.url}
+                  alt={album.title}
+                  style={{ width: '100%', height: 145, objectFit: 'cover', borderRadius: 12, marginBottom: 12, background: '#F1F5F9' }}
+                />
+              ) : (
+                <div style={{ height: 110, borderRadius: 12, background: `${album.accent}18`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 42, marginBottom: 12 }}>
+                  {album.emoji}
+                </div>
+              )}
               <div style={{ fontWeight: 700, fontSize: 15 }}>{album.title}</div>
-              <div style={{ fontSize: 12.5, color: '#646D7C', marginTop: 4 }}>{album.date} • {album.photos} Photos</div>
+              <div style={{ fontSize: 12.5, color: '#646D7C', marginTop: 4 }}>
+                {album.isReal ? `${album.date}${album.size ? ` • ${album.size}` : ''}` : `${album.date} • ${album.photos} Photos`}
+              </div>
             </div>
           ))}
           {selectedGallery && (
             <div className="modal-backdrop" onClick={() => setSelectedGallery(null)}>
               <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-                <h3 style={{ marginTop: 0 }}>{selectedGallery.emoji} {selectedGallery.title}</h3>
-                <p style={{ color: '#646D7C', fontSize: 13.5 }}>{selectedGallery.photos} highlights captured in {selectedGallery.date}.</p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
-                  {[1, 2, 3, 4, 5, 6].map((idx) => (
-                    <div key={idx} style={{ height: 76, borderRadius: 10, background: `${selectedGallery.accent}20`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>
-                      {selectedGallery.emoji}
+                {selectedGallery.isReal ? (
+                  <>
+                    <h3 style={{ marginTop: 0 }}>{selectedGallery.title}</h3>
+                    <p style={{ color: '#646D7C', fontSize: 13.5 }}>
+                      {selectedGallery.date}{selectedGallery.description ? ` • ${selectedGallery.description}` : ''}
+                    </p>
+                    <img
+                      src={selectedGallery.url}
+                      alt={selectedGallery.title}
+                      style={{ width: '100%', maxHeight: '62vh', objectFit: 'contain', borderRadius: 12, background: '#F8FAFC', marginTop: 8 }}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
+                      <a
+                        href={selectedGallery.downloadUrl}
+                        download={selectedGallery.fileName}
+                        className="sp-btn-primary"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        <Download size={15} />
+                        <span>Download Photo</span>
+                      </a>
                     </div>
-                  ))}
-                </div>
+                  </>
+                ) : (
+                  <>
+                    <h3 style={{ marginTop: 0 }}>{selectedGallery.emoji} {selectedGallery.title}</h3>
+                    <p style={{ color: '#646D7C', fontSize: 13.5 }}>{selectedGallery.photos} highlights captured in {selectedGallery.date}.</p>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
+                      {[1, 2, 3, 4, 5, 6].map((idx) => (
+                        <div key={idx} style={{ height: 76, borderRadius: 10, background: `${selectedGallery.accent}20`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>
+                          {selectedGallery.emoji}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -636,15 +715,49 @@ export function ModuleViews({
       {viewId === 'downloads' && (
         <div className="sp-card" style={{ display: 'grid', gap: 10 }}>
           {data.downloads.map((doc) => (
-            <div key={doc.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 12, border: '1px solid #ECEEF3' }}>
-              <div>
-                <div style={{ fontWeight: 700 }}>{doc.title}</div>
-                <div style={{ fontSize: 12.5, color: '#646D7C', marginTop: 2 }}>{doc.type} • {doc.size} • Updated {doc.updated}</div>
+            <div key={doc.id} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, border: '1px solid #ECEEF3' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span className="pdf-badge" style={doc.type === 'PHOTO' ? { background: '#DBEAFE', color: '#1D4ED8' } : undefined}>
+                  {doc.type === 'PHOTO' ? <ImageIcon size={16} /> : <FileText size={16} />}
+                </span>
+                <div>
+                  <div style={{ fontWeight: 700 }}>{doc.title}</div>
+                  <div style={{ fontSize: 12.5, color: '#646D7C', marginTop: 2 }}>
+                    {doc.category ? `${doc.category} • ` : ''}{doc.type} • {doc.size} • Updated {doc.updated}
+                  </div>
+                  {doc.description && (
+                    <div style={{ fontSize: 12, color: '#4B5563', marginTop: 2 }}>{doc.description}</div>
+                  )}
+                </div>
               </div>
-              <button className="sp-btn-primary" onClick={() => notify(`Preparing ${doc.title} (${doc.type})...`)}>
-                <Download size={15} />
-                <span>Download</span>
-              </button>
+              {doc.isReal ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <a
+                    href={doc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sp-btn-outline"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    <ExternalLink size={15} />
+                    <span>View</span>
+                  </a>
+                  <a
+                    href={doc.downloadUrl}
+                    download={doc.fileName}
+                    className="sp-btn-primary"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    <Download size={15} />
+                    <span>Download</span>
+                  </a>
+                </div>
+              ) : (
+                <button className="sp-btn-primary" onClick={() => notify(`Preparing ${doc.title} (${doc.type})...`)}>
+                  <Download size={15} />
+                  <span>Download</span>
+                </button>
+              )}
             </div>
           ))}
         </div>

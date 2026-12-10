@@ -5,9 +5,11 @@ const getHomework = async (req, res) => {
   try {
     const { class_id } = req.user;
     const { rows } = await pool.query(
-      `SELECT h.*, hs.status as my_status
+      `SELECT h.*, hs.status as my_status,
+              m.file_name AS attachment_name, m.mime_type AS attachment_mime, m.file_size AS attachment_size
        FROM homework h
        LEFT JOIN homework_submissions hs ON h.id = hs.homework_id AND hs.student_id = $1
+       LEFT JOIN school_media m ON h.attachment_id = m.id
        WHERE h.class_id = $2
        ORDER BY h.due_date ASC`,
       [req.user.id, class_id]

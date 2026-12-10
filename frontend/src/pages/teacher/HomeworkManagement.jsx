@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
-import { BookOpen, Plus, Trash2, Clock, CheckCircle2 } from 'lucide-react';
+import { BookOpen, Plus, Trash2, Clock, CheckCircle2, Paperclip, ExternalLink, X } from 'lucide-react';
+import { formatFileSize, getMediaUrl, readFileAsPayload } from '../../utils/media';
 
 export default function HomeworkManagement() {
   const [classes, setClasses] = useState([]);
@@ -10,6 +11,7 @@ export default function HomeworkManagement() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [attachmentFile, setAttachmentFile] = useState(null);
   const [form, setForm] = useState({
     title: '',
     subject: '',
@@ -51,9 +53,28 @@ export default function HomeworkManagement() {
     }
     setSaving(true);
     try {
-      await api.post('/teacher/homework', form);
+      let attachmentId = null;
+      if (attachmentFile) {
+        const payload = await readFileAsPayload(attachmentFile);
+        const mediaRes = await api.post(
+          '/media',
+          {
+            title: `${form.title.trim()} (${form.subject.trim()})`,
+            description: form.description.trim(),
+            section: 'homework',
+            category: form.subject.trim() || 'Homework',
+            class_id: form.class_id,
+            ...payload,
+          },
+          { timeout: 60000 }
+        );
+        attachmentId = mediaRes.data.media?.id || null;
+      }
+
+      await api.post('/teacher/homework', { ...form, attachment_id: attachmentId });
       toast.success('Homework assigned!');
       setShowAdd(false);
+      setAttachmentFile(null);
       setForm(prev => ({
         title: '',
         subject: '',
@@ -139,6 +160,19 @@ export default function HomeworkManagement() {
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {hw.done_count || 0} / {hw.total_students || 0} completed
                   </span>
+                  {hw.attachment_id && (
+                    <a
+                      href={getMediaUrl(hw.attachment_id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-blue-600 font-medium hover:underline"
+                    >
+                      <Paperclip className="h-3.5 w-3.5" />
+                      <span>{hw.attachment_name || 'Attachment'}</span>
+                      {hw.attachment_size ? ` (${formatFileSize(hw.attachment_size)})` : ''}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
                 </div>
               </div>
               <button
@@ -202,8 +236,37 @@ export default function HomeworkManagement() {
                   className="input-field"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">
+                  Attach Photo or PDF (Optional, Max 8 MB)
+                </label>
+                <div className="flex items-center gap-2">
+                  <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-blue-400 bg-blue-50/40 text-xs font-medium text-blue-700 cursor-pointer hover:bg-blue-50">
+                    <Paperclip className="h-4 w-4 flex-shrink-0" />
+                    <span className="truncate">
+                      {attachmentFile ? attachmentFile.name : 'Choose Photo or PDF...'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                      onChange={e => setAttachmentFile(e.target.files?.[0] || null)}
+                      className="hidden"
+                    />
+                  </label>
+                  {attachmentFile && (
+                    <button
+                      type="button"
+                      onClick={() => setAttachmentFile(null)}
+                      className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-gray-100"
+                      title="Remove attachment"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowAdd(false)} className="btn-secondary flex-1">
+                <button type="button" onClick={() => { setShowAdd(false); setAttachmentFile(null); }} className="btn-secondary flex-1">
                   Cancel
                 </button>
                 <button type="submit" disabled={saving} className="btn-primary flex-1">

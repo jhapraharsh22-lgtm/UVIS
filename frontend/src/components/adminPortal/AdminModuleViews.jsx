@@ -25,6 +25,7 @@ import HomeworkManagement from '../../pages/teacher/HomeworkManagement';
 import AttendanceManagement from '../../pages/teacher/AttendanceManagement';
 import GradesManagement from '../../pages/teacher/GradesManagement';
 import TimetableManagement from '../../pages/teacher/TimetableManagement';
+import MediaManager from './MediaManager';
 
 const MODULE_TITLES = {
   academic: 'Academic Management',
@@ -75,6 +76,7 @@ export function AdminModuleViews({
   onRefreshData,
 }) {
   const [academicTab, setAcademicTab] = useState('homework');
+  const [eLearningTab, setELearningTab] = useState('websites');
   const [staffDate, setStaffDate] = useState(new Date().toISOString().split('T')[0]);
   const [staffStatus, setStaffStatus] = useLocalList('admin_staff_attendance', {});
 
@@ -118,13 +120,6 @@ export function AdminModuleViews({
   ]);
   const [ptmForm, setPtmForm] = useState({ className: '', teacher: '', date: '', time: '', venue: '' });
 
-  const [albums, setAlbums] = useLocalList('admin_gallery', [
-    { id: 'g1', title: 'Science Exhibition 2026', date: 'Sep 2026', photos: 24 },
-    { id: 'g2', title: 'Independence Day Celebration', date: 'Aug 2026', photos: 38 },
-    { id: 'g3', title: 'Inter-House Basketball Finals', date: 'Aug 2026', photos: 18 },
-  ]);
-  const [albumForm, setAlbumForm] = useState({ title: '', date: '', photos: '' });
-
   const staffList = users.filter((u) => ['teacher', 'coordinator', 'supervisor'].includes(u.role));
   const studentList = users.filter((u) => u.role === 'student');
 
@@ -150,6 +145,7 @@ export function AdminModuleViews({
               { id: 'homework', label: 'Homework' },
               { id: 'timetable', label: 'Timetable' },
               { id: 'grades', label: 'Grades / Marks' },
+              { id: 'circulars', label: 'PDFs & Circulars' },
               ...(isAdmin ? [{ id: 'classes', label: 'Classes' }] : []),
             ].map((t) => (
               <button
@@ -164,6 +160,7 @@ export function AdminModuleViews({
           {academicTab === 'homework' && <HomeworkManagement />}
           {academicTab === 'timetable' && <TimetableManagement />}
           {academicTab === 'grades' && <GradesManagement />}
+          {academicTab === 'circulars' && <MediaManager section="downloads" classes={classes} />}
           {academicTab === 'classes' && isAdmin && <ClassManagement />}
         </div>
       )}
@@ -244,13 +241,31 @@ export function AdminModuleViews({
         </div>
       )}
 
-      {/* 3. E-LEARNING LIBRARY (SCHOOL WEBSITES) */}
+      {/* 3. E-LEARNING LIBRARY (SCHOOL WEBSITES & PDFS) */}
       {moduleId === 'e-learning-library' && (
         <div className="admin-panel-card">
-          {isAdmin ? (
-            <WebsiteManagement />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18, borderBottom: '1px solid #E5E7EB', paddingBottom: 12 }}>
+            {[
+              { id: 'websites', label: 'School Websites' },
+              { id: 'pdfs', label: 'PDFs & Circulars' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setELearningTab(t.id)}
+                className={eLearningTab === t.id ? 'admin-btn-navy' : 'admin-btn-outline'}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {eLearningTab === 'websites' ? (
+            isAdmin ? (
+              <WebsiteManagement />
+            ) : (
+              <p style={{ color: '#64748B' }}>Only Admin can add or remove E-Learning Library &amp; School Websites.</p>
+            )
           ) : (
-            <p style={{ color: '#64748B' }}>Only Admin can add or remove E-Learning Library &amp; School Websites.</p>
+            <MediaManager section="downloads" classes={classes} />
           )}
         </div>
       )}
@@ -546,37 +561,8 @@ export function AdminModuleViews({
 
       {/* 12. EVENT GALLERY */}
       {moduleId === 'event-gallery' && (
-        <div className="admin-panel-card" style={{ display: 'grid', gap: 16 }}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setAlbums([{ id: `g-${Date.now()}`, ...albumForm, photos: Number(albumForm.photos) || 10 }, ...albums]);
-              setAlbumForm({ title: '', date: '', photos: '' });
-            }}
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}
-          >
-            <input required placeholder="Album Title" value={albumForm.title} onChange={(e) => setAlbumForm({ ...albumForm, title: e.target.value })} className="admin-input" />
-            <input required placeholder="Date (e.g. Dec 2026)" value={albumForm.date} onChange={(e) => setAlbumForm({ ...albumForm, date: e.target.value })} className="admin-input" />
-            <input type="number" placeholder="Photo Count" value={albumForm.photos} onChange={(e) => setAlbumForm({ ...albumForm, photos: e.target.value })} className="admin-input" />
-            <button type="submit" className="admin-btn-navy"><Plus size={15} /> Add Album</button>
-          </form>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 12 }}>
-            {albums.map((a) => (
-              <div key={a.id} style={{ padding: 16, borderRadius: 12, border: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Image size={22} color="#0E4268" />
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{a.title}</div>
-                    <div style={{ fontSize: 12, color: '#64748B' }}>{a.date} • {a.photos} photos</div>
-                  </div>
-                </div>
-                <button onClick={() => setAlbums(albums.filter((x) => x.id !== a.id))} className="admin-btn-outline" style={{ padding: 5, color: '#DC2626' }}>
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
+        <div className="admin-panel-card">
+          <MediaManager section="gallery" classes={classes} />
         </div>
       )}
 
