@@ -699,7 +699,8 @@ export function ModuleViews({
                         <iframe
                           src={embedUrl}
                           title={v.title}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                           allowFullScreen
                           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
                         />
