@@ -105,7 +105,7 @@ export default function Login() {
           <div className="bg-[#0F4168] p-4 rounded-2xl mb-4">
             <GraduationCap className="h-10 w-10 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">School App</h1>
+          <h1 className="text-xl font-bold text-gray-900 text-center">United Valley International School</h1>
           <p className="text-gray-500 text-sm mt-1 text-center">
             {step === 'phone'
               ? 'OTP Registration & Login — Enter your mobile number'

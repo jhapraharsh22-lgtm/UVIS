@@ -1,7 +1,7 @@
 export const SCHOOL_INFO = {
-  name: 'My School App',
+  name: 'United Valley International School',
   tagline: 'Learn • Grow • Achieve',
-  schoolName: 'School Management Portal',
+  schoolName: 'United Valley International School',
   academicYear: '2026–27',
   currentDateLabel: new Date().toLocaleDateString('en-IN', {
     weekday: 'short',
@@ -9,7 +9,7 @@ export const SCHOOL_INFO = {
     month: 'short',
     year: 'numeric',
   }),
-  copyright: '© 2026 School App. All rights reserved.',
+  copyright: '© 2026 United Valley International School. All rights reserved.',
   helpline: '+91 98100 45120',
   email: 'support@schoolapp.edu.in',
 };

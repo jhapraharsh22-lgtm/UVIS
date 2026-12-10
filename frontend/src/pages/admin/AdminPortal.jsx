@@ -126,7 +126,9 @@ export default function AdminPortal() {
       <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="admin-brand-box" onClick={() => openModule(null)}>
           <SchoolCrestLogo />
-          <div className="admin-brand-title">School Admin</div>
+          <div className="admin-brand-title" style={{ textAlign: 'center', fontSize: 13.5, lineHeight: 1.25 }}>
+            United Valley International School
+          </div>
         </div>
 
         <nav className="admin-nav-group">
