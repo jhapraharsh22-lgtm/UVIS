@@ -61,6 +61,7 @@ export default function StudentPortal() {
     classwork: DEFAULT_STUDENT_EXTRAS.classwork,
     ptm: DEFAULT_STUDENT_EXTRAS.ptm,
     gallery: DEFAULT_STUDENT_EXTRAS.gallery,
+    videos: [],
     feedbacks: [],
     exams: DEFAULT_STUDENT_EXTRAS.exams,
     busTracking: DEFAULT_STUDENT_EXTRAS.busTracking,
@@ -93,8 +94,10 @@ export default function StudentPortal() {
       api.get('/social-links'),
       api.get('/media?section=gallery').catch(() => ({ data: { media: [] } })),
       api.get('/media?section=downloads').catch(() => ({ data: { media: [] } })),
+      api.get('/classwork').catch(() => ({ data: { classwork: [] } })),
+      api.get('/videos').catch(() => ({ data: { videos: [] } })),
     ])
-      .then(([hwRes, webRes, attRes, grdRes, ttRes, notifRes, socRes, galRes, dlRes]) => {
+      .then(([hwRes, webRes, attRes, grdRes, ttRes, notifRes, socRes, galRes, dlRes, cwRes, vidRes]) => {
         const hwList = (hwRes.data.homework || []).map((h) => ({
           id: h.id,
           subject: h.subject,
@@ -176,6 +179,32 @@ export default function StudentPortal() {
               }))
             : DEFAULT_STUDENT_EXTRAS.downloads;
 
+        const cwRows = cwRes.data.classwork || [];
+        const mappedClasswork =
+          cwRows.length > 0
+            ? cwRows.map((cw) => ({
+                id: cw.id,
+                subject: cw.subject,
+                topic: cw.topic,
+                summary: cw.summary,
+                teacherName: cw.teacher_name,
+                date: new Date(cw.work_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+                attachmentId: cw.attachment_id,
+                attachmentName: cw.attachment_name,
+                attachmentMime: cw.attachment_mime,
+                attachmentSize: cw.attachment_size,
+              }))
+            : DEFAULT_STUDENT_EXTRAS.classwork;
+
+        const mappedVideos = (vidRes.data.videos || []).map((v) => ({
+          id: v.id,
+          title: v.title,
+          url: v.url,
+          date: v.video_date || new Date(v.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
+          description: v.description,
+          className: v.class_name ? `${v.class_name} ${v.class_section || ''}`.trim() : 'All Classes',
+        }));
+
         setSocialLinks(socRes.data.social_links || []);
 
         setData((prev) => ({
@@ -186,6 +215,8 @@ export default function StudentPortal() {
           notices: mappedNotices,
           gallery: mappedGallery,
           downloads: mappedDownloads,
+          classwork: mappedClasswork,
+          videos: mappedVideos,
           attendance: {
             percentage: pct,
             status: total === 0 ? 'No records yet' : pct >= 75 ? 'Good Standing' : 'Needs Attention',

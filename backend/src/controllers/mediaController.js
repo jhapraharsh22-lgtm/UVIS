@@ -72,7 +72,7 @@ const uploadMedia = async (req, res) => {
       file_data,
     } = req.body;
 
-    if (!['gallery', 'downloads', 'homework'].includes(section)) {
+    if (!['gallery', 'downloads', 'homework', 'classwork'].includes(section)) {
       return res.status(400).json({ success: false, message: 'Invalid media section' });
     }
     if (!title || !String(title).trim()) {

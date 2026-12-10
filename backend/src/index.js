@@ -44,6 +44,8 @@ app.use('/api/student', require('./routes/student'));
 app.use('/api/teacher', require('./routes/teacher'));
 app.use('/api/social-links', require('./routes/socialLinks'));
 app.use('/api/media', require('./routes/media'));
+app.use('/api/videos', require('./routes/videos'));
+app.use('/api/classwork', require('./routes/classwork'));
 
 // ─── HEALTH CHECK ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {

@@ -26,6 +26,8 @@ import AttendanceManagement from '../../pages/teacher/AttendanceManagement';
 import GradesManagement from '../../pages/teacher/GradesManagement';
 import TimetableManagement from '../../pages/teacher/TimetableManagement';
 import MediaManager from './MediaManager';
+import ClassworkManagement from './ClassworkManagement';
+import VideoGalleryManager from './VideoGalleryManager';
 
 const MODULE_TITLES = {
   academic: 'Academic Management',
@@ -109,12 +111,6 @@ export function AdminModuleViews({
   ]);
   const [eventForm, setEventForm] = useState({ date: '', title: '', category: 'Event' });
 
-  const [videos, setVideos] = useLocalList('admin_videos', [
-    { id: 'v1', title: 'Annual Science Exhibition Highlights', url: 'https://www.youtube.com', date: 'Nov 2026' },
-    { id: 'v2', title: 'Morning Assembly & Sports Meet', url: 'https://www.youtube.com', date: 'Oct 2026' },
-  ]);
-  const [videoForm, setVideoForm] = useState({ title: '', url: '', date: '' });
-
   const [ptms, setPtms] = useLocalList('admin_ptm', [
     { id: 'p1', className: 'Class 10 A', teacher: 'Demo Teacher', date: '12 Dec 2026', time: '10:00 AM – 01:00 PM', venue: 'Room 204' },
   ]);
@@ -143,6 +139,7 @@ export function AdminModuleViews({
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18, borderBottom: '1px solid #E5E7EB', paddingBottom: 12 }}>
             {[
               { id: 'homework', label: 'Homework' },
+              { id: 'classwork', label: 'Classwork' },
               { id: 'timetable', label: 'Timetable' },
               { id: 'grades', label: 'Grades / Marks' },
               { id: 'circulars', label: 'PDFs & Circulars' },
@@ -158,6 +155,7 @@ export function AdminModuleViews({
             ))}
           </div>
           {academicTab === 'homework' && <HomeworkManagement />}
+          {academicTab === 'classwork' && <ClassworkManagement />}
           {academicTab === 'timetable' && <TimetableManagement />}
           {academicTab === 'grades' && <GradesManagement />}
           {academicTab === 'circulars' && <MediaManager section="downloads" classes={classes} />}
@@ -485,39 +483,8 @@ export function AdminModuleViews({
 
       {/* 10. VIDEO GALLERY */}
       {moduleId === 'video-gallery' && (
-        <div className="admin-panel-card" style={{ display: 'grid', gap: 16 }}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setVideos([{ id: `v-${Date.now()}`, ...videoForm }, ...videos]);
-              setVideoForm({ title: '', url: '', date: '' });
-            }}
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}
-          >
-            <input required placeholder="Video Title" value={videoForm.title} onChange={(e) => setVideoForm({ ...videoForm, title: e.target.value })} className="admin-input" />
-            <input required type="url" placeholder="Video URL (YouTube, etc.)" value={videoForm.url} onChange={(e) => setVideoForm({ ...videoForm, url: e.target.value })} className="admin-input" />
-            <input placeholder="Date (e.g. Dec 2026)" value={videoForm.date} onChange={(e) => setVideoForm({ ...videoForm, date: e.target.value })} className="admin-input" />
-            <button type="submit" className="admin-btn-navy"><Plus size={15} /> Add Video</button>
-          </form>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
-            {videos.map((v) => (
-              <div key={v.id} style={{ padding: 14, borderRadius: 12, border: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Film size={22} color="#0E4268" />
-                  <div>
-                    <a href={v.url} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, color: '#0E4268', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      {v.title} <ExternalLink size={12} />
-                    </a>
-                    <div style={{ fontSize: 12, color: '#64748B' }}>{v.date || 'School Video'}</div>
-                  </div>
-                </div>
-                <button onClick={() => setVideos(videos.filter((x) => x.id !== v.id))} className="admin-btn-outline" style={{ padding: 6, color: '#DC2626' }}>
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
+        <div className="admin-panel-card">
+          <VideoGalleryManager classes={classes} />
         </div>
       )}
 

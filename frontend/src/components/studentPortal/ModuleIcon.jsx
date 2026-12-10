@@ -17,6 +17,7 @@ import {
   Bus,
   Award,
   FileSpreadsheet,
+  Film,
 } from 'lucide-react';
 
 export function ModuleIcon({ id, color = 'currentColor', size = 22, variant = 'quick' }) {
@@ -71,6 +72,7 @@ export function ModuleIcon({ id, color = 'currentColor', size = 22, variant = 'q
     classwork: BookOpen,
     ptm: Users,
     gallery: Image,
+    videos: Film,
     feedback: MessageCircleHeart,
     timetable: CalendarDays,
     exams: ClipboardCheck,

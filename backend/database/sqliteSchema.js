@@ -131,7 +131,7 @@ function initSqliteSchema(db) {
       id TEXT PRIMARY KEY DEFAULT ${UUID_EXPR},
       title TEXT NOT NULL,
       description TEXT,
-      section TEXT NOT NULL CHECK (section IN ('gallery', 'downloads', 'homework')),
+      section TEXT NOT NULL CHECK (section IN ('gallery', 'downloads', 'homework', 'classwork')),
       category TEXT DEFAULT 'General',
       event_date TEXT,
       file_name TEXT NOT NULL,
@@ -140,6 +140,29 @@ function initSqliteSchema(db) {
       file_data TEXT NOT NULL,
       class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
       uploaded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS classwork (
+      id TEXT PRIMARY KEY DEFAULT ${UUID_EXPR},
+      subject TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      summary TEXT,
+      work_date TEXT NOT NULL,
+      class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
+      attachment_id TEXT,
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS school_videos (
+      id TEXT PRIMARY KEY DEFAULT ${UUID_EXPR},
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      video_date TEXT,
+      description TEXT,
+      class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
+      added_by TEXT REFERENCES users(id) ON DELETE SET NULL,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     );
   `);

@@ -167,7 +167,7 @@ CREATE TABLE IF NOT EXISTS school_media (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   title VARCHAR(255) NOT NULL,
   description TEXT,
-  section VARCHAR(30) NOT NULL CHECK (section IN ('gallery', 'downloads', 'homework')),
+  section VARCHAR(30) NOT NULL CHECK (section IN ('gallery', 'downloads', 'homework', 'classwork')),
   category VARCHAR(100) DEFAULT 'General',
   event_date VARCHAR(50),
   file_name VARCHAR(255) NOT NULL,
@@ -190,6 +190,37 @@ CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(date);
 CREATE INDEX IF NOT EXISTS idx_grades_student ON grades(student_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
 CREATE INDEX IF NOT EXISTS idx_school_media_section ON school_media(section);
+
+-- ============================================================
+-- CLASSWORK TABLE
+-- ============================================================
+CREATE TABLE IF NOT EXISTS classwork (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  subject VARCHAR(100) NOT NULL,
+  topic VARCHAR(255) NOT NULL,
+  summary TEXT,
+  work_date DATE NOT NULL,
+  class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
+  attachment_id UUID,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ============================================================
+-- SCHOOL VIDEOS TABLE (Video Gallery URLs)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS school_videos (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title VARCHAR(255) NOT NULL,
+  url TEXT NOT NULL,
+  video_date VARCHAR(50),
+  description TEXT,
+  class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
+  added_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_classwork_class ON classwork(class_id);
 
 -- ============================================================
 -- DEFAULT ADMIN USER

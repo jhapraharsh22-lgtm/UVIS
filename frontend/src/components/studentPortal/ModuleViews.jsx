@@ -15,8 +15,9 @@ import {
   Paperclip,
   FileText,
   Image as ImageIcon,
+  Film,
 } from 'lucide-react';
-import { formatFileSize, getMediaUrl } from '../../utils/media';
+import { formatFileSize, getMediaUrl, getYoutubeEmbedUrl } from '../../utils/media';
 import { AttendanceRing } from './AttendanceRing';
 import { ModuleIcon } from './ModuleIcon';
 import { AchievementMedalGraphic, StudentAvatar } from './SchoolIllustration';
@@ -55,6 +56,7 @@ export function ModuleViews({
     classwork: 'Daily Classwork',
     ptm: 'Parent-Teacher Meeting (PTM)',
     gallery: 'School Photo Gallery',
+    videos: 'School Video Gallery',
     feedback: 'Feedback & Suggestions',
     timetable: 'Class Time Table',
     exams: 'Examination Schedule',
@@ -536,12 +538,49 @@ export function ModuleViews({
         <div className="sp-card" style={{ display: 'grid', gap: 12 }}>
           {data.classwork.map((cw) => (
             <div key={cw.id} style={{ padding: 16, borderRadius: 12, border: '1px solid #ECEEF3' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span className="pill-tag" style={{ background: '#F3E8FF', color: '#7E22CE' }}>{cw.subject}</span>
-                <span style={{ fontSize: 12.5, color: '#646D7C' }}>{cw.date}</span>
+                <span style={{ fontSize: 12.5, color: '#646D7C' }}>
+                  {cw.date}{cw.teacherName ? ` • ${cw.teacherName}` : ''}
+                </span>
               </div>
               <h4 style={{ margin: '8px 0 4px', fontSize: 16 }}>{cw.topic}</h4>
-              <p style={{ margin: 0, fontSize: 13.5, color: '#4B5563' }}>{cw.summary}</p>
+              {cw.summary && <p style={{ margin: 0, fontSize: 13.5, color: '#4B5563' }}>{cw.summary}</p>}
+              {cw.attachmentId && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                  {cw.attachmentMime?.startsWith('image/') && (
+                    <a href={getMediaUrl(cw.attachmentId)} target="_blank" rel="noopener noreferrer">
+                      <img
+                        src={getMediaUrl(cw.attachmentId)}
+                        alt={cw.attachmentName || 'Classwork photo'}
+                        style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 8, border: '1px solid #E2E8F0' }}
+                      />
+                    </a>
+                  )}
+                  <a
+                    href={getMediaUrl(cw.attachmentId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sp-btn-outline"
+                    style={{ padding: '5px 10px', fontSize: 12.5, textDecoration: 'none' }}
+                  >
+                    <Paperclip size={13} />
+                    <span>{cw.attachmentMime === 'application/pdf' ? 'View PDF' : 'View Photo'}</span>
+                    <ExternalLink size={12} />
+                  </a>
+                  <a
+                    href={getMediaUrl(cw.attachmentId, { download: true })}
+                    download={cw.attachmentName || 'classwork'}
+                    className="sp-btn-primary"
+                    style={{ padding: '5px 10px', fontSize: 12.5, textDecoration: 'none' }}
+                  >
+                    <Download size={13} />
+                    <span>
+                      Download{cw.attachmentSize ? ` (${formatFileSize(cw.attachmentSize)})` : ''}
+                    </span>
+                  </a>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -570,7 +609,14 @@ export function ModuleViews({
       )}
 
       {viewId === 'gallery' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gap: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button className="sp-btn-outline" onClick={() => onNavigate('videos')}>
+              <Film size={15} />
+              <span>Open Video Gallery ({(data.videos || []).length})</span>
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 16 }}>
           {data.gallery.map((album) => (
             <div key={album.id} className="sp-card" style={{ cursor: 'pointer', textAlign: 'center' }} onClick={() => setSelectedGallery(album)}>
               {album.isReal ? (
@@ -630,6 +676,63 @@ export function ModuleViews({
                   </>
                 )}
               </div>
+            </div>
+          )}
+          </div>
+        </div>
+      )}
+
+      {viewId === 'videos' && (
+        <div className="sp-card" style={{ display: 'grid', gap: 16 }}>
+          {(!data.videos || data.videos.length === 0) ? (
+            <div style={{ textAlign: 'center', padding: '36px 12px', color: '#646D7C' }}>
+              No school videos have been posted yet. Videos added by your school admin will appear here.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
+              {data.videos.map((v) => {
+                const embedUrl = getYoutubeEmbedUrl(v.url);
+                return (
+                  <div key={v.id} style={{ borderRadius: 14, border: '1px solid #ECEEF3', overflow: 'hidden', background: '#FFFFFF', display: 'flex', flexDirection: 'column' }}>
+                    {embedUrl ? (
+                      <div style={{ position: 'relative', paddingTop: '56.25%', background: '#0F172A' }}>
+                        <iframe
+                          src={embedUrl}
+                          title={v.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
+                        />
+                      </div>
+                    ) : (
+                      <div style={{ height: 140, background: '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#DC2626' }}>
+                        <Film size={44} />
+                      </div>
+                    )}
+                    <div style={{ padding: 14, display: 'grid', gap: 6, flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: 15, color: '#19202E' }}>{v.title}</div>
+                      <div style={{ fontSize: 12.5, color: '#646D7C' }}>
+                        {v.date} • {v.className}
+                      </div>
+                      {v.description && (
+                        <p style={{ margin: 0, fontSize: 13, color: '#4B5563' }}>{v.description}</p>
+                      )}
+                      <div style={{ marginTop: 'auto', paddingTop: 8 }}>
+                        <a
+                          href={v.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="sp-btn-primary"
+                          style={{ textDecoration: 'none', width: '100%', justifyContent: 'center' }}
+                        >
+                          <ExternalLink size={15} />
+                          <span>Open Video Link</span>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
