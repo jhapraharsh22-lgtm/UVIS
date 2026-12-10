@@ -46,7 +46,11 @@ export function Header({
         </button>
 
         <div className="header-brand" onClick={() => onNavigate('home')}>
-          <StudentAvatar size={44} />
+          <img
+            src="/school-logo.jpg"
+            alt="United Valley International School Logo"
+            style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'contain', background: '#FFFFFF', padding: 2, flexShrink: 0, boxShadow: '0 2px 6px rgba(0,0,0,0.16)' }}
+          />
           <div className="header-brand-text">
             <h1>{schoolInfo.name}</h1>
             <p>{schoolInfo.tagline}</p>

@@ -102,9 +102,11 @@ export default function Login() {
     <div className="min-h-screen bg-gradient-to-br from-[#0F4168] via-[#134D7A] to-[#092944] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
         <div className="flex flex-col items-center mb-8">
-          <div className="bg-[#0F4168] p-4 rounded-2xl mb-4">
-            <GraduationCap className="h-10 w-10 text-white" />
-          </div>
+          <img
+            src="/school-logo.jpg"
+            alt="United Valley International School Logo"
+            className="h-20 w-20 object-contain rounded-xl mb-3 bg-white p-1 border border-gray-100 shadow-sm"
+          />
           <h1 className="text-xl font-bold text-gray-900 text-center">United Valley International School</h1>
           <p className="text-gray-500 text-sm mt-1 text-center">
             {step === 'phone'
