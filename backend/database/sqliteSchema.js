@@ -139,9 +139,20 @@ function initSqliteSchema(db) {
       file_size INTEGER NOT NULL,
       file_data TEXT,
       file_blob BLOB,
+      is_chunked INTEGER DEFAULT 0,
+      chunk_size INTEGER DEFAULT 2097152,
+      is_ready INTEGER DEFAULT 1,
       class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
       uploaded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS school_media_chunks (
+      id TEXT PRIMARY KEY DEFAULT ${UUID_EXPR},
+      media_id TEXT REFERENCES school_media(id) ON DELETE CASCADE,
+      chunk_index INTEGER NOT NULL,
+      chunk_data BLOB NOT NULL,
+      UNIQUE(media_id, chunk_index)
     );
 
     CREATE TABLE IF NOT EXISTS classwork (
@@ -187,6 +198,15 @@ function initSqliteSchema(db) {
   const mediaCols = db.prepare('PRAGMA table_info(school_media)').all();
   if (!mediaCols.some((c) => c.name === 'file_blob')) {
     db.exec('ALTER TABLE school_media ADD COLUMN file_blob BLOB;');
+  }
+  if (!mediaCols.some((c) => c.name === 'is_chunked')) {
+    db.exec('ALTER TABLE school_media ADD COLUMN is_chunked INTEGER DEFAULT 0;');
+  }
+  if (!mediaCols.some((c) => c.name === 'chunk_size')) {
+    db.exec('ALTER TABLE school_media ADD COLUMN chunk_size INTEGER DEFAULT 2097152;');
+  }
+  if (!mediaCols.some((c) => c.name === 'is_ready')) {
+    db.exec('ALTER TABLE school_media ADD COLUMN is_ready INTEGER DEFAULT 1;');
   }
 
   const vidCols = db.prepare('PRAGMA table_info(school_videos)').all();

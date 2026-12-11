@@ -175,9 +175,20 @@ CREATE TABLE IF NOT EXISTS school_media (
   file_size BIGINT NOT NULL,
   file_data TEXT,
   file_blob BYTEA,
+  is_chunked BOOLEAN DEFAULT false,
+  chunk_size INT DEFAULT 2097152,
+  is_ready BOOLEAN DEFAULT true,
   class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
   uploaded_by UUID REFERENCES users(id) ON DELETE SET NULL,
   created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS school_media_chunks (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  media_id UUID REFERENCES school_media(id) ON DELETE CASCADE,
+  chunk_index INT NOT NULL,
+  chunk_data BYTEA NOT NULL,
+  UNIQUE(media_id, chunk_index)
 );
 
 -- ============================================================
@@ -191,6 +202,7 @@ CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(date);
 CREATE INDEX IF NOT EXISTS idx_grades_student ON grades(student_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
 CREATE INDEX IF NOT EXISTS idx_school_media_section ON school_media(section);
+CREATE INDEX IF NOT EXISTS idx_media_chunks_media ON school_media_chunks(media_id, chunk_index);
 
 -- ============================================================
 -- CLASSWORK TABLE

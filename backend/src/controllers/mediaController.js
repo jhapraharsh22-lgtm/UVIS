@@ -1,6 +1,8 @@
 const pool = require('../config/db');
 
 const VALID_SECTIONS = new Set(['gallery', 'downloads', 'homework', 'classwork', 'videos']);
+const DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB
+const MAX_STREAM_WINDOW = 4 * 1024 * 1024; // 4 MB per range response
 
 const EXT_MIME_MAP = {
   '.jpg': 'image/jpeg',
@@ -49,12 +51,37 @@ function isAllowedMime(mime) {
   );
 }
 
-// ─── LIST MEDIA METADATA (no file bytes) ──────────────────────────────────────
+function validateMeta({ title, section, file_name, mime_type }) {
+  if (!VALID_SECTIONS.has(section)) {
+    const err = new Error('Invalid media section');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!title || !String(title).trim()) {
+    const err = new Error('Title is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!file_name) {
+    const err = new Error('Please select a photo, PDF, or video file');
+    err.statusCode = 400;
+    throw err;
+  }
+  const finalMime = inferMimeType(mime_type, file_name);
+  if (!isAllowedMime(finalMime)) {
+    const err = new Error('Only photo, PDF, and video files are supported');
+    err.statusCode = 400;
+    throw err;
+  }
+  return finalMime;
+}
+
+// ─── LIST MEDIA METADATA (ready files only, no binary data) ──────────────────
 const listMedia = async (req, res) => {
   try {
     const { section } = req.query;
-    const params = [];
-    const conditions = [];
+    const params = [true];
+    const conditions = ['m.is_ready = $1'];
 
     if (section) {
       params.push(section);
@@ -70,7 +97,7 @@ const listMedia = async (req, res) => {
       }
     }
 
-    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const where = `WHERE ${conditions.join(' AND ')}`;
     const { rows } = await pool.query(
       `SELECT m.id, m.title, m.description, m.section, m.category, m.event_date,
               m.file_name, m.mime_type, m.file_size, m.class_id, m.uploaded_by, m.created_at,
@@ -90,7 +117,7 @@ const listMedia = async (req, res) => {
   }
 };
 
-// ─── INSERT MEDIA RECORD HELPER ───────────────────────────────────────────────
+// ─── SINGLE-STEP RECORD INSERT ────────────────────────────────────────────────
 async function insertMediaRecord({
   title,
   description = '',
@@ -103,33 +130,17 @@ async function insertMediaRecord({
   buffer,
   uploaded_by,
 }) {
-  if (!VALID_SECTIONS.has(section)) {
-    const err = new Error('Invalid media section');
+  if (!buffer || !buffer.length) {
+    const err = new Error('Uploaded file is empty');
     err.statusCode = 400;
     throw err;
   }
-  if (!title || !String(title).trim()) {
-    const err = new Error('Title is required');
-    err.statusCode = 400;
-    throw err;
-  }
-  if (!file_name || !buffer || !buffer.length) {
-    const err = new Error('Please select a photo, PDF, or video file');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const finalMime = inferMimeType(mime_type, file_name);
-  if (!isAllowedMime(finalMime)) {
-    const err = new Error('Only photo, PDF, and video files are supported');
-    err.statusCode = 400;
-    throw err;
-  }
+  const finalMime = validateMeta({ title, section, file_name, mime_type });
 
   const { rows } = await pool.query(
     `INSERT INTO school_media
-       (title, description, section, category, event_date, file_name, mime_type, file_size, file_data, file_blob, class_id, uploaded_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       (title, description, section, category, event_date, file_name, mime_type, file_size, file_data, file_blob, is_chunked, is_ready, class_id, uploaded_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      RETURNING id, title, description, section, category, event_date, file_name, mime_type, file_size, class_id, uploaded_by, created_at`,
     [
       String(title).trim(),
@@ -142,6 +153,8 @@ async function insertMediaRecord({
       buffer.length,
       '',
       buffer,
+      false,
+      true,
       class_id || null,
       uploaded_by,
     ]
@@ -150,7 +163,7 @@ async function insertMediaRecord({
   return rows[0];
 }
 
-// ─── UPLOAD VIA JSON (legacy/small helper) ────────────────────────────────────
+// ─── UPLOAD VIA JSON (small fallback) ─────────────────────────────────────────
 const uploadMedia = async (req, res) => {
   try {
     const {
@@ -190,7 +203,7 @@ const uploadMedia = async (req, res) => {
   }
 };
 
-// ─── UPLOAD RAW BINARY STREAM (NO SIZE LIMIT, NO BASE64 OVERHEAD) ─────────────
+// ─── UPLOAD SINGLE RAW BINARY FILE (<= 2 MB) ──────────────────────────────────
 const uploadRawMedia = async (req, res) => {
   try {
     const rawMeta = req.headers['x-media-meta'];
@@ -230,11 +243,126 @@ const uploadRawMedia = async (req, res) => {
   }
 };
 
-// ─── STREAM BINARY PHOTO, PDF, OR VIDEO (WITH RANGE SUPPORT) ─────────────────
+// ─── CHUNKED UPLOAD: INIT -> CHUNK -> COMPLETE ────────────────────────────────
+const initChunkedUpload = async (req, res) => {
+  try {
+    const {
+      title,
+      description = '',
+      section = 'downloads',
+      category = 'General',
+      event_date = '',
+      class_id = null,
+      file_name,
+      mime_type,
+      file_size,
+      chunk_size = DEFAULT_CHUNK_SIZE,
+    } = req.body;
+
+    const totalSize = Number(file_size || 0);
+    if (!totalSize || totalSize < 1) {
+      return res.status(400).json({ success: false, message: 'File size must be greater than 0' });
+    }
+    const finalMime = validateMeta({ title, section, file_name, mime_type });
+
+    const { rows } = await pool.query(
+      `INSERT INTO school_media
+         (title, description, section, category, event_date, file_name, mime_type, file_size, file_data, file_blob, is_chunked, chunk_size, is_ready, class_id, uploaded_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+       RETURNING id, title, description, section, category, event_date, file_name, mime_type, file_size, class_id, uploaded_by, created_at`,
+      [
+        String(title).trim(),
+        description ? String(description).trim() : null,
+        section,
+        category || 'General',
+        event_date || null,
+        sanitizeFilename(file_name),
+        finalMime,
+        totalSize,
+        '',
+        null,
+        true,
+        Number(chunk_size) || DEFAULT_CHUNK_SIZE,
+        false,
+        class_id || null,
+        req.user.id,
+      ]
+    );
+
+    return res.status(201).json({ success: true, media: rows[0] });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const uploadChunk = async (req, res) => {
+  try {
+    const mediaId = req.params.id;
+    const chunkIndex = parseInt(req.params.index, 10);
+    if (Number.isNaN(chunkIndex) || chunkIndex < 0) {
+      return res.status(400).json({ success: false, message: 'Invalid chunk index' });
+    }
+
+    const { rows } = await pool.query('SELECT id, uploaded_by FROM school_media WHERE id = $1', [mediaId]);
+    if (!rows.length) {
+      return res.status(404).json({ success: false, message: 'Upload session not found' });
+    }
+    if (req.user.role !== 'admin' && rows[0].uploaded_by !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Forbidden' });
+    }
+
+    const parts = [];
+    for await (const part of req) {
+      parts.push(part);
+    }
+    const chunkBuf = Buffer.concat(parts);
+    if (!chunkBuf.length) {
+      return res.status(400).json({ success: false, message: 'Empty chunk received' });
+    }
+
+    await pool.query(
+      `INSERT INTO school_media_chunks (media_id, chunk_index, chunk_data)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (media_id, chunk_index) DO UPDATE SET chunk_data = EXCLUDED.chunk_data`,
+      [mediaId, chunkIndex, chunkBuf]
+    );
+
+    return res.json({ success: true, chunk_index: chunkIndex });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const completeChunkedUpload = async (req, res) => {
+  try {
+    const mediaId = req.params.id;
+    const { rows } = await pool.query('SELECT id, uploaded_by FROM school_media WHERE id = $1', [mediaId]);
+    if (!rows.length) {
+      return res.status(404).json({ success: false, message: 'Upload session not found' });
+    }
+    if (req.user.role !== 'admin' && rows[0].uploaded_by !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Forbidden' });
+    }
+
+    const updated = await pool.query(
+      `UPDATE school_media
+       SET is_ready = $1
+       WHERE id = $2
+       RETURNING id, title, description, section, category, event_date, file_name, mime_type, file_size, class_id, uploaded_by, created_at`,
+      [true, mediaId]
+    );
+
+    return res.json({ success: true, media: updated.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── STREAM BINARY PHOTO, PDF, OR VIDEO (CHUNKED + RANGE SUPPORT) ─────────────
 const getMediaFile = async (req, res) => {
   try {
     const { rows } = await pool.query(
-      'SELECT file_name, mime_type, file_blob, file_data FROM school_media WHERE id = $1',
+      'SELECT id, file_name, mime_type, file_size, is_chunked, chunk_size FROM school_media WHERE id = $1',
       [req.params.id]
     );
     if (!rows.length) {
@@ -242,11 +370,9 @@ const getMediaFile = async (req, res) => {
     }
 
     const file = rows[0];
-    const buf = file.file_blob
-      ? Buffer.from(file.file_blob)
-      : Buffer.from(file.file_data || '', 'base64');
-
-    const total = buf.length;
+    const total = Number(file.file_size || 0);
+    const isChunked = Boolean(file.is_chunked);
+    const chunkSize = Number(file.chunk_size || DEFAULT_CHUNK_SIZE);
     const isDownload = req.query.download === '1' || req.query.download === 'true';
     const disposition = isDownload ? 'attachment' : 'inline';
     const safeName = sanitizeFilename(file.file_name);
@@ -257,27 +383,88 @@ const getMediaFile = async (req, res) => {
     res.setHeader('Cache-Control', 'private, max-age=3600');
 
     const range = req.headers.range;
-    if (range && !isDownload && total > 0) {
+    if (isChunked) {
+      if (range && !isDownload && total > 0) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (match) {
+          const start = match[1] ? parseInt(match[1], 10) : 0;
+          const requestedEnd = match[2] ? Math.min(parseInt(match[2], 10), total - 1) : total - 1;
+          const end = Math.min(requestedEnd, start + MAX_STREAM_WINDOW - 1, total - 1);
+
+          if (start >= total || start > end) {
+            res.setHeader('Content-Range', `bytes */${total}`);
+            return res.status(416).end();
+          }
+
+          res.status(206);
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+          res.setHeader('Content-Length', end - start + 1);
+
+          const firstChunk = Math.floor(start / chunkSize);
+          const lastChunk = Math.floor(end / chunkSize);
+          for (let idx = firstChunk; idx <= lastChunk; idx += 1) {
+            const cRes = await pool.query(
+              'SELECT chunk_data FROM school_media_chunks WHERE media_id = $1 AND chunk_index = $2',
+              [file.id, idx]
+            );
+            if (!cRes.rows.length) break;
+            const cBuf = Buffer.from(cRes.rows[0].chunk_data);
+            const chunkStartOffset = idx * chunkSize;
+            const sliceStart = Math.max(0, start - chunkStartOffset);
+            const sliceEnd = Math.min(cBuf.length, end - chunkStartOffset + 1);
+            res.write(cBuf.subarray(sliceStart, sliceEnd));
+          }
+          return res.end();
+        }
+      }
+
+      res.setHeader('Content-Length', total);
+      const totalChunks = Math.ceil(total / chunkSize);
+      for (let idx = 0; idx < totalChunks; idx += 1) {
+        const cRes = await pool.query(
+          'SELECT chunk_data FROM school_media_chunks WHERE media_id = $1 AND chunk_index = $2',
+          [file.id, idx]
+        );
+        if (!cRes.rows.length) break;
+        res.write(Buffer.from(cRes.rows[0].chunk_data));
+      }
+      return res.end();
+    }
+
+    // Legacy / single-blob media (< 2 MB)
+    const blobRes = await pool.query(
+      'SELECT file_blob, file_data FROM school_media WHERE id = $1',
+      [file.id]
+    );
+    const blobRow = blobRes.rows[0];
+    const buf = blobRow.file_blob
+      ? Buffer.from(blobRow.file_blob)
+      : Buffer.from(blobRow.file_data || '', 'base64');
+
+    if (range && !isDownload && buf.length > 0) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(range);
       if (match) {
         const start = match[1] ? parseInt(match[1], 10) : 0;
-        const end = match[2] ? Math.min(parseInt(match[2], 10), total - 1) : total - 1;
-        if (start >= total || start > end) {
-          res.setHeader('Content-Range', `bytes */${total}`);
+        const end = match[2] ? Math.min(parseInt(match[2], 10), buf.length - 1) : buf.length - 1;
+        if (start >= buf.length || start > end) {
+          res.setHeader('Content-Range', `bytes */${buf.length}`);
           return res.status(416).end();
         }
         const chunk = buf.subarray(start, end + 1);
         res.status(206);
-        res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${buf.length}`);
         res.setHeader('Content-Length', chunk.length);
         return res.send(chunk);
       }
     }
 
-    res.setHeader('Content-Length', total);
+    res.setHeader('Content-Length', buf.length);
     return res.send(buf);
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    if (!res.headersSent) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+    return res.end();
   }
 };
 
@@ -295,6 +482,7 @@ const deleteMedia = async (req, res) => {
     await pool.query('UPDATE homework SET attachment_id = NULL WHERE attachment_id = $1', [req.params.id]);
     await pool.query('UPDATE classwork SET attachment_id = NULL WHERE attachment_id = $1', [req.params.id]);
     await pool.query('DELETE FROM school_videos WHERE media_id = $1', [req.params.id]);
+    await pool.query('DELETE FROM school_media_chunks WHERE media_id = $1', [req.params.id]);
     await pool.query('DELETE FROM school_media WHERE id = $1', [req.params.id]);
     return res.json({ success: true, message: 'File deleted' });
   } catch (err) {
@@ -302,4 +490,13 @@ const deleteMedia = async (req, res) => {
   }
 };
 
-module.exports = { listMedia, uploadMedia, uploadRawMedia, getMediaFile, deleteMedia };
+module.exports = {
+  listMedia,
+  uploadMedia,
+  uploadRawMedia,
+  initChunkedUpload,
+  uploadChunk,
+  completeChunkedUpload,
+  getMediaFile,
+  deleteMedia,
+};

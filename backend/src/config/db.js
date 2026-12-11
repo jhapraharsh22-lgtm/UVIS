@@ -63,6 +63,11 @@ if (useSqlite) {
     ? {
         connectionString: process.env.DATABASE_URL,
         ssl: process.env.PGSSL === 'false' ? false : { rejectUnauthorized: false },
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10000,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 20000,
+        max: 10,
       }
     : {
         host: process.env.DB_HOST || 'localhost',
@@ -70,6 +75,9 @@ if (useSqlite) {
         database: process.env.DB_NAME || 'school_app',
         user: process.env.DB_USER || 'postgres',
         password: process.env.DB_PASSWORD,
+        keepAlive: true,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 20000,
       };
 
   const pool = new Pool(poolConfig);
@@ -89,6 +97,9 @@ if (useSqlite) {
       await pool.query('ALTER TABLE school_media DROP CONSTRAINT IF EXISTS school_media_section_check');
       await pool.query("ALTER TABLE school_media ADD CONSTRAINT school_media_section_check CHECK (section IN ('gallery', 'downloads', 'homework', 'classwork', 'videos'))");
       await pool.query('ALTER TABLE school_media ADD COLUMN IF NOT EXISTS file_blob BYTEA');
+      await pool.query('ALTER TABLE school_media ADD COLUMN IF NOT EXISTS is_chunked BOOLEAN DEFAULT false');
+      await pool.query('ALTER TABLE school_media ADD COLUMN IF NOT EXISTS chunk_size INT DEFAULT 2097152');
+      await pool.query('ALTER TABLE school_media ADD COLUMN IF NOT EXISTS is_ready BOOLEAN DEFAULT true');
       await pool.query('ALTER TABLE school_media ALTER COLUMN file_data DROP NOT NULL');
       await pool.query('ALTER TABLE school_videos ADD COLUMN IF NOT EXISTS media_id UUID');
       await pool.query('ALTER TABLE school_videos ALTER COLUMN url DROP NOT NULL');
@@ -112,7 +123,14 @@ if (useSqlite) {
   dbExport = {
     async query(text, params) {
       await initPromise;
-      return pool.query(text, params);
+      try {
+        return await pool.query(text, params);
+      } catch (err) {
+        if (err && /Connection terminated|ECONNRESET|ETIMEDOUT|Client has encountered a connection error/i.test(err.message || '')) {
+          return pool.query(text, params);
+        }
+        throw err;
+      }
     },
   };
 }

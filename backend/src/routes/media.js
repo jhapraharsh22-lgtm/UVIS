@@ -8,7 +8,10 @@ const ctrl = require('../controllers/mediaController');
 router.get('/', authenticate, ctrl.listMedia);
 router.get('/:id', authenticate, ctrl.getMediaFile);
 
-// Admin & Staff can upload and delete files (raw binary stream + JSON)
+// Admin & Staff can upload (chunked for large files, single raw for small files, JSON) and delete
+router.post('/init', authenticate, isStaff, ctrl.initChunkedUpload);
+router.post('/:id/chunk/:index', authenticate, isStaff, ctrl.uploadChunk);
+router.post('/:id/complete', authenticate, isStaff, ctrl.completeChunkedUpload);
 router.post('/raw', authenticate, isStaff, ctrl.uploadRawMedia);
 router.post('/', authenticate, isStaff, ctrl.uploadMedia);
 router.delete('/:id', authenticate, isStaff, ctrl.deleteMedia);
