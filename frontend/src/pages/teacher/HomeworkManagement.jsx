@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { BookOpen, Plus, Trash2, Clock, CheckCircle2, Paperclip, ExternalLink, X } from 'lucide-react';
-import { formatFileSize, getMediaUrl, readFileAsPayload } from '../../utils/media';
+import { formatFileSize, getMediaUrl, uploadMediaFile } from '../../utils/media';
 
 export default function HomeworkManagement() {
   const [classes, setClasses] = useState([]);
@@ -55,20 +55,15 @@ export default function HomeworkManagement() {
     try {
       let attachmentId = null;
       if (attachmentFile) {
-        const payload = await readFileAsPayload(attachmentFile);
-        const mediaRes = await api.post(
-          '/media',
-          {
-            title: `${form.title.trim()} (${form.subject.trim()})`,
-            description: form.description.trim(),
-            section: 'homework',
-            category: form.subject.trim() || 'Homework',
-            class_id: form.class_id,
-            ...payload,
-          },
-          { timeout: 60000 }
-        );
-        attachmentId = mediaRes.data.media?.id || null;
+        const media = await uploadMediaFile({
+          file: attachmentFile,
+          title: `${form.title.trim()} (${form.subject.trim()})`,
+          description: form.description.trim(),
+          section: 'homework',
+          category: form.subject.trim() || 'Homework',
+          class_id: form.class_id,
+        });
+        attachmentId = media?.id || null;
       }
 
       await api.post('/teacher/homework', { ...form, attachment_id: attachmentId });
@@ -238,7 +233,7 @@ export default function HomeworkManagement() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-500 mb-1">
-                  Attach Photo or PDF (Optional, Max 8 MB)
+                  Attach Photo or PDF (Optional)
                 </label>
                 <div className="flex items-center gap-2">
                   <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-blue-400 bg-blue-50/40 text-xs font-medium text-blue-700 cursor-pointer hover:bg-blue-50">
@@ -248,7 +243,7 @@ export default function HomeworkManagement() {
                     </span>
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                      accept="image/*,.pdf,application/pdf"
                       onChange={e => setAttachmentFile(e.target.files?.[0] || null)}
                       className="hidden"
                     />

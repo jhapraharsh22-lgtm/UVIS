@@ -1,8 +1,9 @@
-export const MAX_MEDIA_BYTES = 8 * 1024 * 1024; // 8 MB
+import api from '../api/axios';
 
 export function formatFileSize(bytes) {
   const n = Number(bytes || 0);
   if (!n) return '';
+  if (n >= 1024 * 1024 * 1024) return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
   if (n >= 1024) return `${Math.round(n / 1024)} KB`;
   return `${n} B`;
@@ -41,28 +42,43 @@ export function getYoutubeEmbedUrl(url) {
   }
 }
 
-export function readFileAsPayload(file) {
-  return new Promise((resolve, reject) => {
-    if (!file) {
-      reject(new Error('No file selected'));
-      return;
-    }
-    if (file.size > MAX_MEDIA_BYTES) {
-      reject(new Error(`"${file.name}" is larger than 8 MB. Please choose a smaller photo or PDF.`));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const inferredMime =
-        file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
-      resolve({
-        file_name: file.name,
-        mime_type: inferredMime,
-        file_size: file.size,
-        file_data: String(reader.result || ''),
-      });
-    };
-    reader.onerror = () => reject(new Error(`Failed to read "${file.name}"`));
-    reader.readAsDataURL(file);
+export async function uploadMediaFile({
+  file,
+  title,
+  description = '',
+  section = 'downloads',
+  category = 'General',
+  event_date = '',
+  class_id = null,
+  onProgress,
+}) {
+  if (!file) throw new Error('No file selected');
+
+  const meta = {
+    title,
+    description,
+    section,
+    category,
+    event_date,
+    class_id: class_id || null,
+    file_name: file.name,
+    mime_type: file.type || 'application/octet-stream',
+  };
+
+  const res = await api.post('/media/raw', file, {
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-Media-Meta': encodeURIComponent(JSON.stringify(meta)),
+    },
+    timeout: 0,
+    maxContentLength: Infinity,
+    maxBodyLength: Infinity,
+    onUploadProgress: (evt) => {
+      if (onProgress && evt.total) {
+        onProgress(Math.round((evt.loaded * 100) / evt.total));
+      }
+    },
   });
+
+  return res.data.media;
 }

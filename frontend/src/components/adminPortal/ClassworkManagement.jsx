@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { BookOpen, Plus, Trash2, Paperclip, ExternalLink, Calendar, X } from 'lucide-react';
 import api from '../../api/axios';
-import { formatFileSize, getMediaUrl, readFileAsPayload } from '../../utils/media';
+import { formatFileSize, getMediaUrl, uploadMediaFile } from '../../utils/media';
 
 export default function ClassworkManagement() {
   const fileInputRef = useRef(null);
@@ -58,20 +58,15 @@ export default function ClassworkManagement() {
     try {
       let attachmentId = null;
       if (attachmentFile) {
-        const payload = await readFileAsPayload(attachmentFile);
-        const mediaRes = await api.post(
-          '/media',
-          {
-            title: `${form.topic.trim()} (${form.subject.trim()})`,
-            description: form.summary.trim(),
-            section: 'classwork',
-            category: form.subject.trim() || 'Classwork',
-            class_id: form.class_id,
-            ...payload,
-          },
-          { timeout: 60000 }
-        );
-        attachmentId = mediaRes.data.media?.id || null;
+        const media = await uploadMediaFile({
+          file: attachmentFile,
+          title: `${form.topic.trim()} (${form.subject.trim()})`,
+          description: form.summary.trim(),
+          section: 'classwork',
+          category: form.subject.trim() || 'Classwork',
+          class_id: form.class_id,
+        });
+        attachmentId = media?.id || null;
       }
 
       await api.post('/classwork', { ...form, attachment_id: attachmentId });
@@ -289,7 +284,7 @@ export default function ClassworkManagement() {
 
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#64748B', marginBottom: 4 }}>
-                  Attach Photo or PDF (Optional, Max 8 MB)
+                  Attach Photo or PDF (Optional)
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <label
@@ -313,7 +308,7 @@ export default function ClassworkManagement() {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                      accept="image/*,.pdf,application/pdf"
                       onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
                       style={{ display: 'none' }}
                     />

@@ -87,7 +87,11 @@ if (useSqlite) {
       await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_chat_id VARCHAR(64)');
       await pool.query('ALTER TABLE homework ADD COLUMN IF NOT EXISTS attachment_id UUID');
       await pool.query('ALTER TABLE school_media DROP CONSTRAINT IF EXISTS school_media_section_check');
-      await pool.query("ALTER TABLE school_media ADD CONSTRAINT school_media_section_check CHECK (section IN ('gallery', 'downloads', 'homework', 'classwork'))");
+      await pool.query("ALTER TABLE school_media ADD CONSTRAINT school_media_section_check CHECK (section IN ('gallery', 'downloads', 'homework', 'classwork', 'videos'))");
+      await pool.query('ALTER TABLE school_media ADD COLUMN IF NOT EXISTS file_blob BYTEA');
+      await pool.query('ALTER TABLE school_media ALTER COLUMN file_data DROP NOT NULL');
+      await pool.query('ALTER TABLE school_videos ADD COLUMN IF NOT EXISTS media_id UUID');
+      await pool.query('ALTER TABLE school_videos ALTER COLUMN url DROP NOT NULL');
 
       for (let g = 1; g <= 12; g++) {
         const gradeStr = String(g);

@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import api from '../../api/axios';
-import { formatFileSize, getMediaUrl, readFileAsPayload } from '../../utils/media';
+import { formatFileSize, getMediaUrl, uploadMediaFile } from '../../utils/media';
 
 const DOWNLOAD_CATEGORIES = ['Circular', 'Syllabus', 'Datesheet', 'Study Notes', 'Fee Notice', 'General'];
 
@@ -21,6 +21,7 @@ export default function MediaManager({ section = 'downloads', classes = [] }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [previewItem, setPreviewItem] = useState(null);
 
@@ -62,28 +63,25 @@ export default function MediaManager({ section = 'downloads', classes = [] }) {
     }
 
     setUploading(true);
+    setProgress(0);
     try {
       for (let i = 0; i < selectedFiles.length; i += 1) {
         const file = selectedFiles[i];
-        const payload = await readFileAsPayload(file);
         const itemTitle =
           selectedFiles.length > 1
             ? `${form.title.trim()} (${i + 1})`
             : form.title.trim();
 
-        await api.post(
-          '/media',
-          {
-            title: itemTitle,
-            description: form.description.trim(),
-            section,
-            category: form.category,
-            event_date: form.event_date.trim(),
-            class_id: isGallery ? null : form.class_id || null,
-            ...payload,
-          },
-          { timeout: 60000 }
-        );
+        await uploadMediaFile({
+          file,
+          title: itemTitle,
+          description: form.description.trim(),
+          section,
+          category: form.category,
+          event_date: form.event_date.trim(),
+          class_id: isGallery ? null : form.class_id || null,
+          onProgress: setProgress,
+        });
       }
 
       toast.success(
@@ -92,6 +90,7 @@ export default function MediaManager({ section = 'downloads', classes = [] }) {
           : 'Uploaded! Students can now view & download it.'
       );
       setSelectedFiles([]);
+      setProgress(0);
       if (fileInputRef.current) fileInputRef.current.value = '';
       setForm((prev) => ({ ...prev, title: '', description: '' }));
       fetchItems();
@@ -130,8 +129,8 @@ export default function MediaManager({ section = 'downloads', classes = [] }) {
           <Upload size={17} color="#0E4268" />
           <span>
             {isGallery
-              ? 'Upload Real Event Photos (JPG / PNG / WebP — Max 8 MB each)'
-              : 'Upload Real PDF or Photo for Students (Max 8 MB)'}
+              ? 'Upload Real Event Photos (No Size Limit)'
+              : 'Upload Real PDF or Photo for Students (No Size Limit)'}
           </span>
         </div>
 
@@ -212,7 +211,7 @@ export default function MediaManager({ section = 'downloads', classes = [] }) {
             <input
               ref={fileInputRef}
               type="file"
-              accept={isGallery ? 'image/jpeg,image/png,image/webp,image/gif' : 'application/pdf,image/jpeg,image/png,image/webp,image/gif'}
+              accept={isGallery ? 'image/*' : 'application/pdf,image/*'}
               multiple={isGallery}
               onChange={handleFileChange}
               style={{ display: 'none' }}
@@ -221,7 +220,15 @@ export default function MediaManager({ section = 'downloads', classes = [] }) {
 
           <button type="submit" disabled={uploading} className="admin-btn-navy">
             <Upload size={15} />
-            <span>{uploading ? 'Uploading...' : isGallery ? 'Upload Photo(s)' : 'Send to Students'}</span>
+            <span>
+              {uploading
+                ? progress > 0
+                  ? `Uploading ${progress}%...`
+                  : 'Uploading...'
+                : isGallery
+                  ? 'Upload Photo(s)'
+                  : 'Send to Students'}
+            </span>
           </button>
         </div>
       </form>

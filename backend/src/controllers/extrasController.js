@@ -16,9 +16,11 @@ const getVideos = async (req, res) => {
     }
 
     const { rows } = await pool.query(
-      `SELECT v.*, c.name AS class_name, c.section AS class_section
+      `SELECT v.*, c.name AS class_name, c.section AS class_section,
+              m.file_name AS media_name, m.mime_type AS media_mime, m.file_size AS media_size
        FROM school_videos v
        LEFT JOIN classes c ON v.class_id = c.id
+       LEFT JOIN school_media m ON v.media_id = m.id
        ${where}
        ORDER BY v.created_at DESC`,
       params
@@ -31,21 +33,24 @@ const getVideos = async (req, res) => {
 
 const createVideo = async (req, res) => {
   try {
-    const { title, url, video_date = '', description = '', class_id = null } = req.body;
+    const { title, url = '', media_id = null, video_date = '', description = '', class_id = null } = req.body;
     const cleanTitle = String(title || '').trim();
     const cleanUrl = String(url || '').trim();
 
-    if (!cleanTitle || !cleanUrl) {
-      return res.status(400).json({ success: false, message: 'Video title and URL are required' });
+    if (!cleanTitle) {
+      return res.status(400).json({ success: false, message: 'Video title is required' });
     }
-    if (!/^https?:\/\//i.test(cleanUrl)) {
+    if (!cleanUrl && !media_id) {
+      return res.status(400).json({ success: false, message: 'Please provide a video URL or upload a video file' });
+    }
+    if (cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
       return res.status(400).json({ success: false, message: 'Video URL must start with http:// or https://' });
     }
 
     const { rows } = await pool.query(
-      `INSERT INTO school_videos (title, url, video_date, description, class_id, added_by)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [cleanTitle, cleanUrl, String(video_date).trim() || null, String(description).trim() || null, class_id || null, req.user.id]
+      `INSERT INTO school_videos (title, url, media_id, video_date, description, class_id, added_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [cleanTitle, cleanUrl, media_id || null, String(video_date).trim() || null, String(description).trim() || null, class_id || null, req.user.id]
     );
     return res.status(201).json({ success: true, video: rows[0] });
   } catch (err) {
@@ -55,7 +60,7 @@ const createVideo = async (req, res) => {
 
 const deleteVideo = async (req, res) => {
   try {
-    const { rows } = await pool.query('SELECT id, added_by FROM school_videos WHERE id = $1', [req.params.id]);
+    const { rows } = await pool.query('SELECT id, added_by, media_id FROM school_videos WHERE id = $1', [req.params.id]);
     if (!rows.length) {
       return res.status(404).json({ success: false, message: 'Video not found' });
     }
@@ -63,6 +68,9 @@ const deleteVideo = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Only Admin or uploader can delete this video' });
     }
     await pool.query('DELETE FROM school_videos WHERE id = $1', [req.params.id]);
+    if (rows[0].media_id) {
+      await pool.query('DELETE FROM school_media WHERE id = $1', [rows[0].media_id]);
+    }
     return res.json({ success: true, message: 'Video deleted' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

@@ -694,7 +694,14 @@ export function ModuleViews({
                 const embedUrl = getYoutubeEmbedUrl(v.url);
                 return (
                   <div key={v.id} style={{ borderRadius: 14, border: '1px solid #ECEEF3', overflow: 'hidden', background: '#FFFFFF', display: 'flex', flexDirection: 'column' }}>
-                    {embedUrl ? (
+                    {v.mediaId ? (
+                      <video
+                        controls
+                        preload="metadata"
+                        src={getMediaUrl(v.mediaId)}
+                        style={{ width: '100%', maxHeight: 230, background: '#0F172A' }}
+                      />
+                    ) : embedUrl ? (
                       <div style={{ position: 'relative', paddingTop: '56.25%', background: '#0F172A' }}>
                         <iframe
                           src={embedUrl}
@@ -714,21 +721,35 @@ export function ModuleViews({
                       <div style={{ fontWeight: 700, fontSize: 15, color: '#19202E' }}>{v.title}</div>
                       <div style={{ fontSize: 12.5, color: '#646D7C' }}>
                         {v.date} • {v.className}
+                        {v.mediaSize ? ` • ${formatFileSize(v.mediaSize)}` : ''}
                       </div>
                       {v.description && (
                         <p style={{ margin: 0, fontSize: 13, color: '#4B5563' }}>{v.description}</p>
                       )}
-                      <div style={{ marginTop: 'auto', paddingTop: 8 }}>
-                        <a
-                          href={v.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="sp-btn-primary"
-                          style={{ textDecoration: 'none', width: '100%', justifyContent: 'center' }}
-                        >
-                          <ExternalLink size={15} />
-                          <span>Open Video Link</span>
-                        </a>
+                      <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', gap: 8 }}>
+                        {v.mediaId && (
+                          <a
+                            href={getMediaUrl(v.mediaId, { download: true })}
+                            download={v.mediaName || 'video.mp4'}
+                            className="sp-btn-primary"
+                            style={{ textDecoration: 'none', flex: 1, justifyContent: 'center' }}
+                          >
+                            <Download size={15} />
+                            <span>Download Video</span>
+                          </a>
+                        )}
+                        {v.url && (
+                          <a
+                            href={v.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="sp-btn-primary"
+                            style={{ textDecoration: 'none', flex: 1, justifyContent: 'center' }}
+                          >
+                            <ExternalLink size={15} />
+                            <span>Open Video Link</span>
+                          </a>
+                        )}
                       </div>
                     </div>
                   </div>

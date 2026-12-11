@@ -199,7 +199,11 @@ export default function StudentPortal() {
         const mappedVideos = (vidRes.data.videos || []).map((v) => ({
           id: v.id,
           title: v.title,
-          url: v.url,
+          url: v.url || '',
+          mediaId: v.media_id || null,
+          mediaName: v.media_name || '',
+          mediaMime: v.media_mime || '',
+          mediaSize: v.media_size || 0,
           date: v.video_date || new Date(v.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
           description: v.description,
           className: v.class_name ? `${v.class_name} ${v.class_section || ''}`.trim() : 'All Classes',

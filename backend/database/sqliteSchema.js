@@ -131,13 +131,14 @@ function initSqliteSchema(db) {
       id TEXT PRIMARY KEY DEFAULT ${UUID_EXPR},
       title TEXT NOT NULL,
       description TEXT,
-      section TEXT NOT NULL CHECK (section IN ('gallery', 'downloads', 'homework', 'classwork')),
+      section TEXT NOT NULL CHECK (section IN ('gallery', 'downloads', 'homework', 'classwork', 'videos')),
       category TEXT DEFAULT 'General',
       event_date TEXT,
       file_name TEXT NOT NULL,
       mime_type TEXT NOT NULL,
       file_size INTEGER NOT NULL,
-      file_data TEXT NOT NULL,
+      file_data TEXT,
+      file_blob BLOB,
       class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
       uploaded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -158,7 +159,8 @@ function initSqliteSchema(db) {
     CREATE TABLE IF NOT EXISTS school_videos (
       id TEXT PRIMARY KEY DEFAULT ${UUID_EXPR},
       title TEXT NOT NULL,
-      url TEXT NOT NULL,
+      url TEXT,
+      media_id TEXT,
       video_date TEXT,
       description TEXT,
       class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
@@ -180,6 +182,16 @@ function initSqliteSchema(db) {
   const hwCols = db.prepare('PRAGMA table_info(homework)').all();
   if (!hwCols.some((c) => c.name === 'attachment_id')) {
     db.exec('ALTER TABLE homework ADD COLUMN attachment_id TEXT;');
+  }
+
+  const mediaCols = db.prepare('PRAGMA table_info(school_media)').all();
+  if (!mediaCols.some((c) => c.name === 'file_blob')) {
+    db.exec('ALTER TABLE school_media ADD COLUMN file_blob BLOB;');
+  }
+
+  const vidCols = db.prepare('PRAGMA table_info(school_videos)').all();
+  if (!vidCols.some((c) => c.name === 'media_id')) {
+    db.exec('ALTER TABLE school_videos ADD COLUMN media_id TEXT;');
   }
 
   // Ensure Classes 1 to 12 exist

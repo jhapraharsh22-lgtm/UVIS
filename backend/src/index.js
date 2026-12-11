@@ -82,8 +82,9 @@ app.use((err, req, res, next) => {
 // ─── START SERVER ─────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
 const { startTelegramPolling } = require('./utils/telegram');
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`🚀 Server running at http://localhost:${PORT}`);
   console.log(`📚 School App API ready`);
   startTelegramPolling();
 });
+server.requestTimeout = 0;
