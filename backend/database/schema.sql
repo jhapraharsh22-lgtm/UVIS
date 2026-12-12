@@ -203,6 +203,13 @@ CREATE INDEX IF NOT EXISTS idx_grades_student ON grades(student_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
 CREATE INDEX IF NOT EXISTS idx_school_media_section ON school_media(section);
 CREATE INDEX IF NOT EXISTS idx_media_chunks_media ON school_media_chunks(media_id, chunk_index);
+CREATE INDEX IF NOT EXISTS idx_users_class_role ON users(class_id, role);
+CREATE INDEX IF NOT EXISTS idx_hw_sub_hw_status ON homework_submissions(homework_id, status);
+CREATE INDEX IF NOT EXISTS idx_grades_class ON grades(class_id);
+CREATE INDEX IF NOT EXISTS idx_timetable_class ON timetable(class_id, day_of_week, period_number);
+CREATE INDEX IF NOT EXISTS idx_media_section_ready ON school_media(section, is_ready, class_id);
+CREATE INDEX IF NOT EXISTS idx_videos_class ON school_videos(class_id);
+CREATE INDEX IF NOT EXISTS idx_otp_logs_phone ON otp_logs(phone, created_at);
 
 -- ============================================================
 -- CLASSWORK TABLE

@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const cache = require('../utils/cache');
 
 const VALID_SECTIONS = new Set(['gallery', 'downloads', 'homework', 'classwork', 'videos']);
 const DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB
@@ -80,6 +81,13 @@ function validateMeta({ title, section, file_name, mime_type }) {
 const listMedia = async (req, res) => {
   try {
     const { section } = req.query;
+    const isStudent = req.user.role === 'student';
+    const cacheKey = `media:${section || 'all'}:${isStudent ? (req.user.class_id || 'none') : 'staff'}`;
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      return res.json({ success: true, media: cached });
+    }
+
     const params = [true];
     const conditions = ['m.is_ready = $1'];
 
@@ -88,7 +96,7 @@ const listMedia = async (req, res) => {
       conditions.push(`m.section = $${params.length}`);
     }
 
-    if (req.user.role === 'student') {
+    if (isStudent) {
       if (req.user.class_id) {
         params.push(req.user.class_id);
         conditions.push(`(m.class_id IS NULL OR m.class_id = $${params.length})`);
@@ -111,6 +119,7 @@ const listMedia = async (req, res) => {
       params
     );
 
+    cache.set(cacheKey, rows, 30 * 1000);
     return res.json({ success: true, media: rows });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -160,6 +169,7 @@ async function insertMediaRecord({
     ]
   );
 
+  cache.invalidatePrefix('media:');
   return rows[0];
 }
 
@@ -352,6 +362,7 @@ const completeChunkedUpload = async (req, res) => {
       [true, mediaId]
     );
 
+    cache.invalidatePrefix('media:');
     return res.json({ success: true, media: updated.rows[0] });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -484,6 +495,9 @@ const deleteMedia = async (req, res) => {
     await pool.query('DELETE FROM school_videos WHERE media_id = $1', [req.params.id]);
     await pool.query('DELETE FROM school_media_chunks WHERE media_id = $1', [req.params.id]);
     await pool.query('DELETE FROM school_media WHERE id = $1', [req.params.id]);
+    cache.invalidatePrefix('media:');
+    cache.invalidatePrefix('videos:');
+    cache.invalidatePrefix('classwork:');
     return res.json({ success: true, message: 'File deleted' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

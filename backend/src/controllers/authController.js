@@ -136,6 +136,11 @@ const sendOtp = async (req, res) => {
       [phone, otp, expiresAt]
     );
 
+    // Opportunistically purge expired OTP rows so table stays small across 10k+ logins
+    if (Math.random() < 0.05) {
+      pool.query('DELETE FROM otp_logs WHERE expires_at < NOW()').catch(() => {});
+    }
+
     if (isTelegramConfigured()) {
       if (!user.telegram_chat_id) {
         return res.status(400).json({

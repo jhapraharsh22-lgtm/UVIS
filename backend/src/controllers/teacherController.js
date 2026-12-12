@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const cache = require('../utils/cache');
 
 // ─── GET MY CLASSES ───────────────────────────────────────────────────────────
 const getMyClasses = async (req, res) => {
@@ -250,6 +251,7 @@ const addTimetableEntry = async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
       [class_id, day_of_week, period_number, subject, teacher_id || null, start_time, end_time]
     );
+    cache.invalidatePrefix('timetable:');
     return res.status(201).json({ success: true, entry: rows[0] });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -259,6 +261,7 @@ const addTimetableEntry = async (req, res) => {
 const deleteTimetableEntry = async (req, res) => {
   try {
     await pool.query('DELETE FROM timetable WHERE id = $1', [req.params.id]);
+    cache.invalidatePrefix('timetable:');
     return res.json({ success: true, message: 'Timetable entry deleted' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

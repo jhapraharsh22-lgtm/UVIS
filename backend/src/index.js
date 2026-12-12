@@ -1,6 +1,7 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -33,15 +34,28 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '15mb' }));
 
-// Rate limiting — prevent OTP spam
-const otpLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000, // 10 minutes
-  max: process.env.NODE_ENV === 'production' ? 15 : 50,
-  message: { success: false, message: 'Too many OTP requests. Please wait.' },
+// Compress JSON API responses (> 1 KB) to save bandwidth & speed up mobile loading
+app.use((req, res, next) => {
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (!acceptEnc.includes('gzip')) {
+      return origJson(body);
+    }
+    const payload = JSON.stringify(body);
+    if (Buffer.byteLength(payload) < 1024) {
+      return origJson(body);
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    return res.send(zlib.gzipSync(payload));
+  };
+  next();
 });
 
 // ─── ROUTES ───────────────────────────────────────────────────────────────────
-app.use('/api/auth', otpLimiter, require('./routes/auth'));
+app.use('/api/auth', require('./routes/auth'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/student', require('./routes/student'));
 app.use('/api/teacher', require('./routes/teacher'));
@@ -63,7 +77,15 @@ app.use('/api/*', (req, res) => {
 // ─── SERVE BUILT FRONTEND (Production / Single-Server Linux Hosting) ───────────
 const frontendDist = path.join(__dirname, '../../frontend/dist');
 if (fs.existsSync(frontendDist)) {
-  app.use(express.static(frontendDist));
+  app.use(express.static(frontendDist, {
+    setHeaders: (res, filePath) => {
+      if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  }));
   app.get('*', (req, res) => {
     res.sendFile(path.join(frontendDist, 'index.html'));
   });

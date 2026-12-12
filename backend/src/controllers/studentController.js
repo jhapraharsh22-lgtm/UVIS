@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const cache = require('../utils/cache');
 
 // ─── HOMEWORK ─────────────────────────────────────────────────────────────────
 const getHomework = async (req, res) => {
@@ -66,6 +67,14 @@ const getMyGrades = async (req, res) => {
 const getMyTimetable = async (req, res) => {
   try {
     const { class_id } = req.user;
+    if (!class_id) {
+      return res.json({ success: true, timetable: [] });
+    }
+    const cacheKey = `timetable:${class_id}`;
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      return res.json({ success: true, timetable: cached });
+    }
     const { rows } = await pool.query(
       `SELECT t.*, u.name as teacher_name
        FROM timetable t
@@ -77,6 +86,7 @@ const getMyTimetable = async (req, res) => {
        END, t.period_number`,
       [class_id]
     );
+    cache.set(cacheKey, rows, 30 * 1000);
     return res.json({ success: true, timetable: rows });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -86,9 +96,14 @@ const getMyTimetable = async (req, res) => {
 // ─── SCHOOL WEBSITES (approved by admin) ─────────────────────────────────────
 const getSchoolWebsites = async (req, res) => {
   try {
+    const cached = cache.get('websites:active');
+    if (cached) {
+      return res.json({ success: true, websites: cached });
+    }
     const { rows } = await pool.query(
       'SELECT id, name, url, description, icon_url, category FROM school_websites WHERE is_active = true ORDER BY category, name'
     );
+    cache.set('websites:active', rows, 60 * 1000);
     return res.json({ success: true, websites: rows });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

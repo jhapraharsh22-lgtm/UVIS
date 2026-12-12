@@ -25,6 +25,8 @@ export default function UserManagement() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterRole, setFilterRole] = useState(initialRole);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 50;
   const [modalMode, setModalMode] = useState(null); // null | 'add' | 'edit'
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ name: '', phone: '', role: 'student', class_id: '', subject: '' });
@@ -51,6 +53,7 @@ export default function UserManagement() {
 
   const selectRoleTab = (role) => {
     setFilterRole(role);
+    setPage(1);
     if (role) setSearchParams({ role });
     else setSearchParams({});
   };
@@ -127,6 +130,10 @@ export default function UserManagement() {
     return matchRole && matchSearch;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedUsers = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   const tabs = [
     { key: '', label: `All (${users.length})` },
     ...ROLES.map((r) => ({
@@ -168,7 +175,7 @@ export default function UserManagement() {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search by name or phone number..."
             className="sp-input"
             style={{ paddingLeft: 36 }}
@@ -197,7 +204,7 @@ export default function UserManagement() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((u) => {
+                {paginatedUsers.map((u) => {
                   const pill = rolePillStyle[u.role] || rolePillStyle.admin;
                   const otpVerified = Boolean(u.otp_verified);
                   return (
@@ -266,6 +273,36 @@ export default function UserManagement() {
                 )}
               </tbody>
             </table>
+          </div>
+        )}
+        {!loading && filtered.length > PAGE_SIZE && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 16px', borderTop: '1px solid #ECEEF3', background: '#F8FAFC' }}>
+            <span style={{ fontSize: 12.5, color: '#64748B' }}>
+              Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filtered.length)} of {filtered.length} users
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="sp-btn-outline"
+                style={{ padding: '5px 12px', fontSize: 12.5, opacity: currentPage <= 1 ? 0.5 : 1 }}
+              >
+                Previous
+              </button>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: '#19202E' }}>
+                Page {currentPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="sp-btn-outline"
+                style={{ padding: '5px 12px', fontSize: 12.5, opacity: currentPage >= totalPages ? 0.5 : 1 }}
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </div>

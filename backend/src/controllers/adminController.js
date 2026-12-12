@@ -1,11 +1,13 @@
 const fs = require('fs');
 const path = require('path');
 const pool = require('../config/db');
+const cache = require('../utils/cache');
+const { invalidateUserCache } = require('../middleware/auth');
 
 // ─── GET ALL USERS ─────────────────────────────────────────────────────────────
 const getAllUsers = async (req, res) => {
   try {
-    const { role } = req.query;
+    const { role, limit, offset } = req.query;
     let query = `SELECT u.id, u.name, u.phone, u.role, u.class_id, u.subject, u.is_active, u.otp_verified, u.created_at,
                         c.name as class_name, c.section, c.grade
                  FROM users u LEFT JOIN classes c ON u.class_id = c.id`;
@@ -15,6 +17,12 @@ const getAllUsers = async (req, res) => {
       params.push(role);
     }
     query += ' ORDER BY u.created_at DESC';
+    if (limit) {
+      const lim = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 500);
+      const off = Math.max(parseInt(offset, 10) || 0, 0);
+      params.push(lim, off);
+      query += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
+    }
     const { rows } = await pool.query(query, params);
     return res.json({ success: true, users: rows });
   } catch (err) {
@@ -71,6 +79,7 @@ const updateUser = async (req, res) => {
       [name, phone, role, cleanClassId || null, cleanSubject || null, is_active, id]
     );
     if (!rows.length) return res.status(404).json({ success: false, message: 'User not found' });
+    invalidateUserCache(id);
     return res.json({ success: true, user: rows[0] });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -82,6 +91,7 @@ const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
     await pool.query('DELETE FROM users WHERE id = $1', [id]);
+    invalidateUserCache(id);
     return res.json({ success: true, message: 'User deleted successfully' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -149,6 +159,7 @@ const addWebsite = async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
       [name, url, description, icon_url, category || 'General', req.user.id]
     );
+    cache.invalidatePrefix('websites:');
     return res.status(201).json({ success: true, website: rows[0] });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -158,6 +169,7 @@ const addWebsite = async (req, res) => {
 const deleteWebsite = async (req, res) => {
   try {
     await pool.query('UPDATE school_websites SET is_active = false WHERE id = $1', [req.params.id]);
+    cache.invalidatePrefix('websites:');
     return res.json({ success: true, message: 'Website removed' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -184,6 +196,7 @@ const addSocialLink = async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
       [platform, url, handle, icon, display_order || 0, req.user.id]
     );
+    cache.invalidatePrefix('social:');
     return res.status(201).json({ success: true, social_link: rows[0] });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -193,6 +206,7 @@ const addSocialLink = async (req, res) => {
 const deleteSocialLink = async (req, res) => {
   try {
     await pool.query('UPDATE social_links SET is_active = false WHERE id = $1', [req.params.id]);
+    cache.invalidatePrefix('social:');
     return res.json({ success: true, message: 'Social link removed' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

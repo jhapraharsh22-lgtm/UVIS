@@ -67,7 +67,8 @@ if (useSqlite) {
         keepAliveInitialDelayMillis: 10000,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 20000,
-        max: 10,
+        statement_timeout: 30000,
+        max: 25,
       }
     : {
         host: process.env.DB_HOST || 'localhost',
@@ -78,6 +79,8 @@ if (useSqlite) {
         keepAlive: true,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 20000,
+        statement_timeout: 30000,
+        max: 25,
       };
 
   const pool = new Pool(poolConfig);
@@ -103,6 +106,13 @@ if (useSqlite) {
       await pool.query('ALTER TABLE school_media ALTER COLUMN file_data DROP NOT NULL');
       await pool.query('ALTER TABLE school_videos ADD COLUMN IF NOT EXISTS media_id UUID');
       await pool.query('ALTER TABLE school_videos ALTER COLUMN url DROP NOT NULL');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_users_class_role ON users(class_id, role)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_hw_sub_hw_status ON homework_submissions(homework_id, status)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_grades_class ON grades(class_id)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_timetable_class ON timetable(class_id, day_of_week, period_number)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_media_section_ready ON school_media(section, is_ready, class_id)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_videos_class ON school_videos(class_id)');
+      await pool.query('CREATE INDEX IF NOT EXISTS idx_otp_logs_phone ON otp_logs(phone, created_at)');
 
       for (let g = 1; g <= 12; g++) {
         const gradeStr = String(g);

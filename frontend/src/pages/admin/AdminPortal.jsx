@@ -84,7 +84,7 @@ export default function AdminPortal() {
 
   useEffect(() => {
     loadData();
-  }, [user?.role, activeModule]);
+  }, [user?.role]);
 
   useEffect(() => {
     const handleOutside = (e) => {

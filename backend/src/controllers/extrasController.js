@@ -1,12 +1,20 @@
 const pool = require('../config/db');
+const cache = require('../utils/cache');
 
 // ─── VIDEOS ───────────────────────────────────────────────────────────────────
 const getVideos = async (req, res) => {
   try {
+    const isStudent = req.user.role === 'student';
+    const cacheKey = `videos:${isStudent ? (req.user.class_id || 'none') : 'staff'}`;
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      return res.json({ success: true, videos: cached });
+    }
+
     const params = [];
     let where = '';
 
-    if (req.user.role === 'student') {
+    if (isStudent) {
       if (req.user.class_id) {
         params.push(req.user.class_id);
         where = 'WHERE (v.class_id IS NULL OR v.class_id = $1)';
@@ -25,6 +33,7 @@ const getVideos = async (req, res) => {
        ORDER BY v.created_at DESC`,
       params
     );
+    cache.set(cacheKey, rows, 30 * 1000);
     return res.json({ success: true, videos: rows });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -52,6 +61,7 @@ const createVideo = async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
       [cleanTitle, cleanUrl, media_id || null, String(video_date).trim() || null, String(description).trim() || null, class_id || null, req.user.id]
     );
+    cache.invalidatePrefix('videos:');
     return res.status(201).json({ success: true, video: rows[0] });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -71,6 +81,8 @@ const deleteVideo = async (req, res) => {
     if (rows[0].media_id) {
       await pool.query('DELETE FROM school_media WHERE id = $1', [rows[0].media_id]);
     }
+    cache.invalidatePrefix('videos:');
+    cache.invalidatePrefix('media:');
     return res.json({ success: true, message: 'Video deleted' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -124,6 +136,7 @@ const createClasswork = async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
       [String(subject).trim(), String(topic).trim(), String(summary || '').trim(), work_date, class_id, attachment_id || null, req.user.id]
     );
+    cache.invalidatePrefix('classwork:');
     return res.status(201).json({ success: true, classwork: rows[0] });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -137,6 +150,7 @@ const deleteClasswork = async (req, res) => {
     if (rows[0]?.attachment_id) {
       await pool.query('DELETE FROM school_media WHERE id = $1', [rows[0].attachment_id]);
     }
+    cache.invalidatePrefix('classwork:');
     return res.json({ success: true, message: 'Classwork deleted' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
